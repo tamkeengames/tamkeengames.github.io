@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<title>أدوات بسيطة | Simple Tools</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="appTitle">أدوات بسيطة</h1>
+  <button id="langBtn" class="lang" type="button" aria-label="Language">EN</button>
+</header>
+<main>
+  <section id="tab-words" class="panel active">
+    <label for="wAmount" data-i="amount">المبلغ</label>
+    <input id="wAmount" inputmode="decimal" autocomplete="off" placeholder="1250.75" dir="ltr">
+    <label for="wCur" data-i="currency">العملة</label>
+    <select id="wCur"></select>
+    <div class="result" id="wArBox"><div class="tag">العربية</div><div id="wAr" class="words ar" dir="rtl"></div><button type="button" class="copy" data-copy="wAr" data-i="copy">نسخ</button></div>
+    <div class="result" id="wEnBox"><div class="tag">English</div><div id="wEn" class="words en" dir="ltr"></div><button type="button" class="copy" data-copy="wEn" data-i="copy">نسخ</button></div>
+    <p class="hint" data-i="wordsHint">صيغة الشيكات والفواتير. راجع النص قبل الاستخدام الرسمي.</p>
+  </section>
+
+  <section id="tab-convert" class="panel">
+    <label for="cCat" data-i="category">النوع</label>
+    <select id="cCat"></select>
+    <div class="row">
+      <input id="cVal" inputmode="decimal" value="1" dir="ltr" aria-label="value">
+      <select id="cFrom" aria-label="from"></select>
+    </div>
+    <button id="cSwap" type="button" class="swap" aria-label="swap">⇅</button>
+    <div class="row">
+      <input id="cOut" readonly dir="ltr" aria-label="result">
+      <select id="cTo" aria-label="to"></select>
+    </div>
+    <p class="hint" id="cNote"></p>
+  </section>
+
+  <section id="tab-calc" class="panel">
+    <div class="calc-screen" dir="ltr"><div id="calcExpr" class="expr"></div><div id="calcRes" class="res">0</div></div>
+    <div class="keys" dir="ltr" id="keys"></div>
+    <div id="hist" class="hist" dir="ltr"></div>
+  </section>
+
+  <section id="tab-qr" class="panel">
+    <div class="seg">
+      <button type="button" id="qrModeGen" class="on" data-i="qrCreate">إنشاء</button>
+      <button type="button" id="qrModeScan" data-i="qrScan">قراءة</button>
+    </div>
+    <div id="qrGen">
+      <label for="qText" data-i="qrText">النص أو الرابط</label>
+      <textarea id="qText" rows="3" dir="auto" placeholder="https://example.com"></textarea>
+      <div id="qrOut" class="qrout"></div>
+      <p class="hint" data-i="qrSaveHint">اضغط مطولا على الصورة لحفظها أو مشاركتها.</p>
+    </div>
+    <div id="qrScanBox" hidden>
+      <video id="qrVideo" playsinline muted></video>
+      <canvas id="qrCanvas" hidden></canvas>
+      <div class="row2">
+        <button type="button" id="qrCam" class="primary" data-i="qrCam">فتح الكاميرا</button>
+        <label class="filebtn"><span data-i="qrImg">من صورة</span><input id="qrFile" type="file" accept="image/*" hidden></label>
+      </div>
+      <div class="result" id="qrResBox" hidden><div class="tag" data-i="qrFound">النتيجة</div><div id="qrRes" class="words" dir="auto"></div>
+        <div class="row2"><button type="button" class="copy" data-copy="qrRes" data-i="copy">نسخ</button><a id="qrOpen" class="copy" target="_blank" rel="noopener noreferrer" hidden data-i="open">فتح</a></div></div>
+      <p class="hint" id="qrMsg"></p>
+    </div>
+  </section>
+</main>
+<section class="more" id="more">
+  <h2 data-i="moreTitle">المزيد منا</h2>
+  <a class="mlink" href="https://mohkster54.gumroad.com" target="_blank" rel="noopener noreferrer"><b data-i="moreGum">متجرنا على Gumroad</b><span data-i="moreGumD">منتجات رقمية جاهزة للتحميل</span></a>
+  <a class="mlink" href="https://www.amazon.com/dp/B0HSYNQPHD" target="_blank" rel="noopener noreferrer"><b data-i="moreLog">Income &amp; Expense Log Book</b><span data-i="moreLogD">كتاب على أمازون لتسجيل الدخل والمصروفات</span></a>
+  <a class="mlink" href="https://www.amazon.com/dp/B0HT8JFGWF" target="_blank" rel="noopener noreferrer"><b data-i="moreCol">My Animal Coloring Adventure</b><span data-i="moreColD">كتاب تلوين للأطفال على أمازون</span></a>
+  <a class="mlink" href="https://www.youtube.com/@MohKhalil-pz4ls" target="_blank" rel="noopener noreferrer"><b data-i="moreYt">قناة يوتيوب</b><span data-i="moreYtD">حكايات أطفال بالعامية المصرية</span></a>
+</section>
+<nav class="tabs" id="tabs">
+  <button type="button" data-tab="words" class="on"><span class="ic">٣٢١</span><span data-i="tWords">تفقيط</span></button>
+  <button type="button" data-tab="convert"><span class="ic">⇄</span><span data-i="tConvert">تحويل</span></button>
+  <button type="button" data-tab="calc"><span class="ic">＝</span><span data-i="tCalc">حاسبة</span></button>
+  <button type="button" data-tab="qr"><span class="ic">▦</span><span data-i="tQr">QR</span></button>
+</nav>
+<script src="words.js"></script>
+<script src="qr-gen.js"></script>
+<script src="qr-read.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
