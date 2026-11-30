@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فاتورة وإيصال بسيط | Invoice & Receipt Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#eef2f6;color:#1d2733}
+header{background:#0f766e;color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:18px;margin:0}
+button,select{font:inherit}
+.btn{background:#0f766e;color:#fff;border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+.btn.alt{background:#fff;color:#0f766e;border:1px solid #0f766e}
+.btn.red{background:#b91c1c}
+.wrap{max-width:760px;margin:auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px;box-shadow:0 1px 4px #0001}
+label{display:block;font-size:13px;color:#4b5b6b;margin:8px 0 3px}
+input,textarea,select{width:100%;padding:9px;border:1px solid #c5d0db;border-radius:8px;font:inherit;background:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.item{display:grid;grid-template-columns:3fr 1fr 1.4fr auto;gap:6px;margin-bottom:6px;align-items:center}
+.tot{text-align:end;font-size:15px;line-height:1.9}
+.tot b{font-size:19px;color:#0f766e}
+.seg{display:flex;gap:6px}
+.seg .btn{flex:1}
+.seg .on{background:#0f766e;color:#fff}
+#doc{background:#fff;padding:22px;border-radius:12px;box-shadow:0 1px 4px #0001}
+#doc h2{margin:0 0 4px;color:#0f766e;font-size:24px}
+#doc table{width:100%;border-collapse:collapse;margin:14px 0}
+#doc th{background:#0f766e;color:#fff;padding:8px;text-align:start;font-size:13px}
+#doc td{padding:8px;border-bottom:1px solid #e3e9ef;font-size:14px}
+.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;line-height:1.8}
+.more{text-align:center}
+.more a{display:inline-block;margin:4px;padding:9px 14px;border-radius:20px;background:#e6f4f2;color:#0f766e;text-decoration:none;font-size:14px}
+footer{text-align:center;font-size:12px;color:#6b7a89;padding:14px}
+@media print{body{background:#fff}header,.noprint,.more,footer{display:none!important}#doc{box-shadow:none;padding:0}.wrap{max-width:none;padding:0}}
+</style>
+</head>
+<body>
+<header><h1 id="ttl"></h1><button class="btn alt" id="lang"></button></header>
+<div class="wrap">
+<div class="card noprint">
+ <div class="seg"><button class="btn on" id="tInv"></button><button class="btn alt" id="tRec"></button></div>
+ <label id="lBiz"></label><input id="biz">
+ <label id="lBizInfo"></label><input id="bizinfo">
+ <div class="row"><div><label id="lCli"></label><input id="cli"></div><div><label id="lNo"></label><input id="no"></div></div>
+ <div class="row"><div><label id="lDate"></label><input id="date" type="date"></div><div><label id="lCur"></label><input id="cur" value="EGP"></div><div><label id="lTax"></label><input id="tax" type="number" value="0" min="0"></div></div>
+ <label id="lItems"></label><div id="items"></div>
+ <button class="btn alt" id="add"></button>
+ <label id="lNote"></label><textarea id="note" rows="2"></textarea>
+</div>
+<div id="doc"></div>
+<div class="card noprint" style="margin-top:12px">
+ <div class="row"><button class="btn" id="print"></button><button class="btn alt" id="reset"></button></div>
+ <p id="hint" style="font-size:12px;color:#6b7a89;margin:8px 0 0"></p>
+</div>
+<div class="card more noprint">
+ <h3 id="moreT" style="margin:0 0 8px"></h3>
+ <a id="m1" href="https://mohkster54.gumroad.com" target="_blank" rel="noopener"></a>
+ <a id="m2" href="https://www.amazon.com/dp/B0HSYNQPHD" target="_blank" rel="noopener"></a>
+ <a id="m3" href="https://www.youtube.com/@MohKhalil-pz4ls" target="_blank" rel="noopener"></a>
+</div>
+<footer>Tamkeen games</footer>
+</div>
+<script>
+const T={
+ar:{ttl:"فاتورة وإيصال بسيط",lang:"English",inv:"فاتورة",rec:"إيصال استلام",biz:"اسم النشاط / اسمك",bizinfo:"عنوان أو تليفون (اختياري)",cli:"اسم العميل",no:"الرقم",date:"التاريخ",cur:"العملة",tax:"ضريبة %",items:"البنود",add:"+ إضافة بند",note:"ملاحظات",desc:"الوصف",qty:"الكمية",price:"السعر",total:"الإجمالي",sub:"المجموع",taxl:"الضريبة",grand:"الإجمالي النهائي",print:"طباعة / حفظ PDF",reset:"مسح الكل",hint:"للحفظ PDF اضغط طباعة واختار Save as PDF. بياناتك بتتحفظ على جهازك فقط.",to:"إلى",from:"من",more:"المزيد منا",m1:"متجر Gumroad",m2:"كتبنا على أمازون",m3:"قناة يوتيوب",rcv:"استلمت من",ph:"وصف البند"},
+en:{ttl:"Simple Invoice & Receipt",lang:"العربية",inv:"Invoice",rec:"Receipt",biz:"Business / your name",bizinfo:"Address or phone (optional)",cli:"Client name",no:"Number",date:"Date",cur:"Currency",tax:"Tax %",items:"Items",add:"+ Add item",note:"Notes",desc:"Description",qty:"Qty",price:"Price",total:"Total",sub:"Subtotal",taxl:"Tax",grand:"Grand total",print:"Print / Save PDF",reset:"Clear all",hint:"To save a PDF tap Print and choose Save as PDF. Your data stays on your device only.",to:"To",from:"From",more:"More from us",m1:"Gumroad store",m2:"Our books on Amazon",m3:"YouTube channel",rcv:"Received from",ph:"Item description"}};
+let lang=localStorage.ilang||"ar",kind="inv",rows=[{d:"",q:1,p:0}];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function save(){localStorage.inv=JSON.stringify({biz:$('biz').value,bizinfo:$('bizinfo').value,cli:$('cli').value,no:$('no').value,date:$('date').value,cur:$('cur').value,tax:$('tax').value,note:$('note').value,rows,kind})}
+function load(){try{const s=JSON.parse(localStorage.inv);for(const k of['biz','bizinfo','cli','no','date','cur','tax','note'])$(k).value=s[k]??$(k).value;rows=s.rows||rows;kind=s.kind||kind}catch(e){}if(!$('date').value)$('date').value=new Date().toISOString().slice(0,10)}
+function fmt(n){return (Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function labels(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=lang=="ar"?"rtl":"ltr";
+ $('ttl').textContent=t.ttl;$('lang').textContent=t.lang;$('tInv').textContent=t.inv;$('tRec').textContent=t.rec;
+ $('lBiz').textContent=t.biz;$('lBizInfo').textContent=t.bizinfo;$('lCli').textContent=t.cli;$('lNo').textContent=t.no;$('lDate').textContent=t.date;$('lCur').textContent=t.cur;$('lTax').textContent=t.tax;$('lItems').textContent=t.items;$('add').textContent=t.add;$('lNote').textContent=t.note;$('print').textContent=t.print;$('reset').textContent=t.reset;$('hint').textContent=t.hint;$('moreT').textContent=t.more;$('m1').textContent=t.m1;$('m2').textContent=t.m2;$('m3').textContent=t.m3;
+ $('tInv').className="btn "+(kind=="inv"?"on":"alt");$('tRec').className="btn "+(kind=="rec"?"on":"alt");}
+function drawItems(){const t=T[lang];$('items').innerHTML=rows.map((r,i)=>`<div class="item"><input data-i="${i}" data-f="d" placeholder="${t.ph}" value="${esc(r.d)}"><input data-i="${i}" data-f="q" type="number" min="0" value="${r.q}"><input data-i="${i}" data-f="p" type="number" min="0" value="${r.p}"><button class="btn red" data-del="${i}">×</button></div>`).join("")}
+function doc(){const t=T[lang];let sub=0;const body=rows.map(r=>{const l=(+r.q||0)*(+r.p||0);sub+=l;return `<tr><td>${esc(r.d)}</td><td>${esc(r.q)}</td><td>${fmt(+r.p||0)}</td><td>${fmt(l)}</td></tr>`}).join("");
+ const tx=sub*(+$('tax').value||0)/100,g=sub+tx,c=esc($('cur').value);
+ $('doc').innerHTML=`<h2>${kind=="inv"?t.inv:t.rec}</h2><div class="meta"><div><b>${t.from}:</b> ${esc($('biz').value)}<br>${esc($('bizinfo').value)}</div><div><b>${kind=="inv"?t.to:t.rcv}:</b> ${esc($('cli').value)}<br>#${esc($('no').value)} &nbsp; ${esc($('date').value)}</div></div>
+ <table><tr><th>${t.desc}</th><th>${t.qty}</th><th>${t.price}</th><th>${t.total}</th></tr>${body}</table>
+ <div class="tot">${t.sub}: ${fmt(sub)} ${c}<br>${+$('tax').value?`${t.taxl} (${esc($('tax').value)}%): ${fmt(tx)} ${c}<br>`:""}${t.grand}: <b>${fmt(g)} ${c}</b></div>
+ ${$('note').value?`<p>${esc($('note').value)}</p>`:""}`;save()}
+function all(){labels();drawItems();doc()}
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d&&d.i!==undefined){rows[d.i][d.f]=e.target.value}doc()});
+document.addEventListener('click',e=>{const d=e.target.dataset;if(d&&d.del!==undefined){rows.splice(d.del,1);if(!rows.length)rows=[{d:"",q:1,p:0}];drawItems();doc()}});
+$('add').onclick=()=>{rows.push({d:"",q:1,p:0});drawItems();doc()};
+$('lang').onclick=()=>{lang=lang=="ar"?"en":"ar";localStorage.ilang=lang;all()};
+$('tInv').onclick=()=>{kind="inv";all()};$('tRec').onclick=()=>{kind="rec";all()};
+$('print').onclick=()=>window.print();
+$('reset').onclick=()=>{localStorage.removeItem('inv');rows=[{d:"",q:1,p:0}];for(const k of['biz','bizinfo','cli','no','note'])$(k).value="";all()};
+load();all();
+</script>
+</body>
+</html>
