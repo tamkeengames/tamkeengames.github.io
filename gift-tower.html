@@ -150,7 +150,7 @@ var state='menu', GY=0, camY=0, camTarget=0;
 var stack=[], falling=null, debris=[], parts=[], rings=[], floats=[];
 var score=0, best=+(localStorage.getItem('gifttower_best')||0)||0, combo=1, height=0;
 var balance=0, wobble=0, shake=0, t=0, calmLeft=1, calmT=0, spawnDelay=0;
-var swing={ang:0, spd:1.1, amp:0.85, L:200, px:0, py:60};
+var swing={ang:0, spd:1.1, amp:0.42, L:200, px:0, py:16};
 var wind={dir:1, left:0, warn:0, next:4, strength:0};
 var palette=[
   {c:'#e5484d', d:'#b02a30', rib:'#ffe9a8'},
@@ -161,13 +161,13 @@ var palette=[
   {c:'#e8578f', d:'#b32f63', rib:'#ffe0ec'}
 ];
 var gold={c:'#ffcf4d', d:'#d19a12', rib:'#fffdf0'};
-function unit(){ return Math.min(W*0.92, 470); }
+function unit(){ return Math.min(W*0.58, H*0.74, 400); }
 function topGift(){ return stack.length? stack[stack.length-1] : null; }
 function stackTopY(){ var h=0; for(var i=0;i<stack.length;i++) h+=stack[i].h; return GY-h; }
 function stackCenter(){ var g=topGift(); return g? g.x : W*0.5; }
 
 function newGift(bonus){
-  var u=unit(), w=u*rnd(0.44,0.58), h=w*rnd(0.58,0.76);
+  var u=unit(), w=u*rnd(0.40,0.52), h=w*rnd(0.60,0.78);
   var p=bonus? gold : palette[Math.floor(Math.random()*palette.length)];
   return {x:W*0.5, y:0, w:w, h:h, c:p.c, d:p.d, rib:p.rib, bonus:!!bonus, rot:0};
 }
@@ -180,7 +180,7 @@ function startGame(){
   wind={dir:1,left:0,warn:0,next:5,strength:0};
   var u=unit();
   var base=newGift(false);
-  base.w=u*0.52; base.h=base.w*0.42; base.x=W*0.5;
+  base.w=u*0.50; base.h=base.w*0.40; base.x=W*0.5;
   stack.push(base);
   updateHud(); updateCalm(); spawnNext();
   document.getElementById('menu').classList.add('hidden');
@@ -195,11 +195,11 @@ function spawnNext(){
   falling.vy=0;
   falling.dropping=false;
   var top=topGift();
-  swing.px=clamp(top.x, W*0.16, W*0.84);
-  swing.L=clamp(H*0.40-swing.py-falling.h*0.5, 90*S, 420*S);
+  swing.px=clamp(top.x, W*0.18, W*0.82);
+  swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 620*S);
   swing.ang=0;
-  swing.spd=Math.min(2.45, 1.05+stack.length*0.04);
-  swing.amp=Math.min(1.02, 0.86+stack.length*0.012);
+  swing.spd=Math.min(2.2, 0.95+stack.length*0.035);
+  swing.amp=Math.min(0.56, 0.40+stack.length*0.008);
   falling.rot=rnd(-0.04,0.04);
 }
 
@@ -213,28 +213,28 @@ function land(){
   var top=topGift();
   var g=falling;
   var offset=g.x-top.x;
-  var ref=top.w;
+  var ref=Math.min(top.w,g.w);
   var rel=Math.abs(offset)/ref;
-  if(rel>0.52){ missDrop(g); return; }
+  if(rel>0.72){ missDrop(g); return; }
   // settle
   g.x=top.x+offset*0.94;
   var acc=Math.abs(offset)/g.w;
   var gained=0, label='', col='#dbe8ff', mult=1;
-  if(acc<0.09){ label='PERFECT'; combo=Math.min(combo+1,9); mult=combo; gained=Math.round(100*mult); col='#ffd76a'; sfxPerfect(); ring(g.x, stackTopY()+camY, '#ffd76a'); burst(g.x, stackTopY()+camY, 16, '#ffe9a8', 210*S); shake=Math.max(shake,7*S); }
-  else if(acc<0.24){ label='GREAT'; combo=Math.min(combo+1,9); mult=combo; gained=Math.round(50*mult); col='#9fe6ff'; sfxGreat(); burst(g.x, stackTopY()+camY, 8, '#9fe6ff', 150*S); }
+  if(acc<0.10){ label='PERFECT'; combo=Math.min(combo+1,9); mult=combo; gained=Math.round(100*mult); col='#ffd76a'; sfxPerfect(); ring(g.x, stackTopY()+camY, '#ffd76a'); burst(g.x, stackTopY()+camY, 16, '#ffe9a8', 210*S); shake=Math.max(shake,7*S); }
+  else if(acc<0.28){ label='GREAT'; combo=Math.min(combo+1,9); mult=combo; gained=Math.round(50*mult); col='#9fe6ff'; sfxGreat(); burst(g.x, stackTopY()+camY, 8, '#9fe6ff', 150*S); }
   else { label='OK'; combo=1; gained=18; col='#a9bcdd'; sfxLand(); }
   if(g.bonus){ gained*=3; label='BONUS '+label; burst(g.x, stackTopY()+camY, 20, '#ffd76a', 240*S); }
   score+=gained;
   floatText(g.x, stackTopY()+camY-g.h*0.9, '+'+gained+(mult>1?'  x'+mult:''), col, 17);
   if(label) showCombo(label+(mult>1?' x'+mult:''), col);
-  balance=balance*0.9+(offset/ref)*1.5;
+  balance=balance*0.88+(offset/ref)*1.2;
   stack.push(g);
   height=stack.length-1;
   falling=null;
-  camTarget=Math.max(camTarget, H*0.30-stackTopY());
+  camTarget=Math.max(camTarget, H*0.52-stackTopY());
   wobble=Math.min(1, Math.abs(balance));
   updateHud();
-  if(Math.abs(balance)>1.25){ topple(); return; }
+  if(Math.abs(balance)>1.3){ topple(); return; }
   spawnDelay=0.16;
 }
 
@@ -318,7 +318,8 @@ function update(dt){
     if(spawnDelay>0){ spawnDelay-=dt; if(spawnDelay<=0 && !falling) spawnNext(); }
     if(falling){
       if(!falling.dropping){
-        swing.px=clamp(stackCenter(), W*0.16, W*0.84);
+        swing.px=clamp(stackCenter(), W*0.18, W*0.82);
+        swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 620*S);
         swing.ang=Math.sin(t*swing.spd)*swing.amp;
         falling.x=clamp(swing.px+Math.sin(swing.ang)*swing.L, falling.w*0.5+6*S, W-falling.w*0.5-6*S);
         falling.y=swing.py+Math.cos(swing.ang)*swing.L;
@@ -397,10 +398,11 @@ function drawBg(){
   ctx.quadraticCurveTo(W*0.25,H*0.58+par,W*0.52,H*0.70+par);
   ctx.quadraticCurveTo(W*0.78,H*0.80+par,W,H*0.66+par);
   ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='#e8f2ff';
-  ctx.beginPath(); ctx.moveTo(W*0.06,H*0.695+par);
-  ctx.quadraticCurveTo(W*0.25,H*0.585+par,W*0.44,H*0.685+par);
-  ctx.quadraticCurveTo(W*0.25,H*0.665+par,W*0.06,H*0.695+par); ctx.fill();
+  ctx.fillStyle='#1b3466';
+  ctx.beginPath(); ctx.moveTo(0,H*0.60+par);
+  ctx.quadraticCurveTo(W*0.35,H*0.50+par,W*0.62,H*0.62+par);
+  ctx.quadraticCurveTo(W*0.85,H*0.70+par,W,H*0.58+par);
+  ctx.lineTo(W,H); ctx.lineTo(0,H); ctx.closePath(); ctx.fill();
   // snow ground
   var gy=GY+camY;
   ctx.fillStyle='#dfeaff';
@@ -434,12 +436,13 @@ function drawBg(){
 function drawSled(gy){
   var u=unit(), w=u*0.72, x=W*0.5-w/2, y=gy;
   ctx.fillStyle='rgba(20,30,60,.35)';
-  ctx.beginPath(); ctx.ellipse(W*0.5,y+16*S,w*0.62,10*S,0,0,6.3); ctx.fill();
-  ctx.fillStyle='#8a5a34'; rr(x,y-12*S,w,14*S,5*S); ctx.fill();
-  ctx.fillStyle='#a87142'; rr(x,y-12*S,w,6*S,4*S); ctx.fill();
-  ctx.strokeStyle='#cfd9ea'; ctx.lineWidth=4*S; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(x+2*S,y+2*S); ctx.lineTo(x+w-6*S,y+2*S);
-  ctx.quadraticCurveTo(x+w+10*S,y+2*S,x+w+10*S,y+16*S); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(W*0.5,y+18*S,w*0.60,9*S,0,0,6.3); ctx.fill();
+  ctx.strokeStyle='#dfe8f7'; ctx.lineWidth=5*S; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(x-6*S,y+6*S); ctx.lineTo(x+w+6*S,y+6*S);
+  ctx.quadraticCurveTo(x+w+22*S,y+6*S,x+w+22*S,y+22*S); ctx.stroke();
+  ctx.fillStyle='#6f4526'; ctx.fillRect(x+8*S,y+1*S,5*S,6*S); ctx.fillRect(x+w-13*S,y+1*S,5*S,6*S);
+  ctx.fillStyle='#8a5a34'; rr(x,y-14*S,w,16*S,5*S); ctx.fill();
+  ctx.fillStyle='#a87142'; rr(x,y-14*S,w,7*S,4*S); ctx.fill();
 }
 
 function render(){
