@@ -196,7 +196,7 @@ function spawnNext(){
   falling.dropping=false;
   var top=topGift();
   swing.px=clamp(top.x, W*0.18, W*0.82);
-  swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 620*S);
+  swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 330*S);
   swing.ang=0;
   swing.spd=Math.min(2.2, 0.95+stack.length*0.035);
   swing.amp=Math.min(0.56, 0.40+stack.length*0.008);
@@ -319,7 +319,7 @@ function update(dt){
     if(falling){
       if(!falling.dropping){
         swing.px=clamp(stackCenter(), W*0.18, W*0.82);
-        swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 620*S);
+        swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 330*S);
         swing.ang=Math.sin(t*swing.spd)*swing.amp;
         falling.x=clamp(swing.px+Math.sin(swing.ang)*swing.L, falling.w*0.5+6*S, W-falling.w*0.5-6*S);
         falling.y=swing.py+Math.cos(swing.ang)*swing.L;
