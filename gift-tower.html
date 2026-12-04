@@ -199,7 +199,7 @@ function spawnNext(){
   swing.L=clamp(stackTopY()+camY-46*S-falling.h-swing.py, 80*S, 330*S);
   swing.ang=0;
   swing.spd=Math.min(2.2, 0.95+stack.length*0.035);
-  swing.amp=Math.min(0.56, 0.40+stack.length*0.008);
+  swing.amp=Math.min(0.50, 0.34+stack.length*0.008);
   falling.rot=rnd(-0.04,0.04);
 }
 
@@ -215,7 +215,7 @@ function land(){
   var offset=g.x-top.x;
   var ref=Math.min(top.w,g.w);
   var rel=Math.abs(offset)/ref;
-  if(rel>0.72){ missDrop(g); return; }
+  if(rel>0.90){ missDrop(g); return; }
   // settle
   g.x=top.x+offset*0.94;
   var acc=Math.abs(offset)/g.w;
