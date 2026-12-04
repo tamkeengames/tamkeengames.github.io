@@ -166,7 +166,7 @@ function startGame(){
   audioCtx(); startMusic();
   state='play'; t=0; score=0; combo=1; comboT=0; comboChain=0; nearMisses=0;
   rocks=[];dust=[];parts=[];rings=[];floats=[];
-  powers.shield=1; powers.slow=1; ship.shield=0; ship.inv=1.2; slowT=0; spawnT=0.4; dustT=0.2;
+  powers.shield=1; powers.slow=1; ship.shield=0; ship.inv=1.6; slowT=0; spawnT=1.0; dustT=0.2;
   ship.x=field.x+field.w/2; ship.tx=ship.x;
   document.getElementById('score').textContent='0';
   document.getElementById('menu').classList.add('hidden');
@@ -222,7 +222,7 @@ window.addEventListener('keyup',function(e){ keys[e.key]=false; });
 function spawnRock(){
   var big=Math.random()<0.28;
   var r=(big?rnd(26,34):rnd(12,20))*S;
-  rocks.push({x:rnd(field.x+r+4,field.x+field.w-r-4), y:-r-10, r:r, vy:rnd(105,175)*S*(1+t*0.012), vx:rnd(-28,28)*S, rot:rnd(0,6.28), vr:rnd(-1.6,1.6), near:false, big:big});
+  rocks.push({x:rnd(field.x+r+4,field.x+field.w-r-4), y:-r-10, r:r, vy:rnd(100,160)*S*(1+t*0.010), vx:rnd(-28,28)*S, rot:rnd(0,6.28), vr:rnd(-1.6,1.6), near:false, big:big});
 }
 function update(dt){
   t+=dt;
@@ -238,7 +238,7 @@ function update(dt){
 
   // spawn
   spawnT-=dt; dustT-=dt;
-  if(spawnT<=0){ spawnRock(); spawnT=Math.max(0.30,0.78-t*0.006); }
+  if(spawnT<=0){ spawnRock(); spawnT=Math.max(0.34,0.95-t*0.005); }
   if(dustT<=0){ dust.push({x:rnd(field.x+16*S,field.x+field.w-16*S),y:-14*S,vy:rnd(85,130)*S,vx:rnd(-20,20)*S,r:7*S,rot:0}); dustT=rnd(0.35,0.7); }
 
   // rocks
