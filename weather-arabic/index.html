@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>الطقس</title>
+<meta name="description" content="تطبيق طقس بسيط وسريع بالعربي: الجو دلوقتي، الساعات الجاية، وتوقعات ٧ أيام.">
+<meta name="theme-color" content="#0b1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="الطقس">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  --txt:#f3f7ff;--dim:#a8b8d4;--card:rgba(255,255,255,.06);--line:rgba(255,255,255,.10);
+  --accent:#ffd166;--sky1:#0a1020;--sky2:#152441;--sky3:#0a0f1a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+  color:var(--txt);background:linear-gradient(180deg,var(--sky1),var(--sky2) 55%,var(--sky3));
+  min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:radial-gradient(120% 60% at 80% -10%,rgba(255,209,102,.20),transparent 60%);
+  opacity:.9;transition:opacity .6s;
+}
+body.night::before{background:radial-gradient(120% 60% at 80% -10%,rgba(140,170,255,.18),transparent 60%)}
+body.rain::before{background:radial-gradient(120% 60% at 50% -10%,rgba(120,160,220,.18),transparent 65%)}
+.wrap{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(20px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+header .place{flex:1;min-width:0}
+header h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{margin:2px 0 0;font-size:12px;color:var(--dim)}
+.iconbtn{
+  width:40px;height:40px;flex:0 0 auto;border-radius:14px;border:1px solid var(--line);
+  background:var(--card);color:var(--txt);font-size:17px;display:grid;place-items:center;
+  cursor:pointer;transition:transform .15s,background .2s;
+}
+.iconbtn:active{transform:scale(.94)}
+.locnote{
+  border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);border-radius:16px;
+  padding:10px 12px;font-size:11.5px;line-height:1.7;color:var(--dim);margin-bottom:12px;
+}
+.locnote select{
+  display:block;width:100%;margin-top:8px;padding:9px 10px;border-radius:12px;font-family:inherit;
+  font-size:13px;color:var(--txt);background:#16233c;border:1px solid var(--line);
+}
+.hero{
+  border:1px solid var(--line);background:var(--card);border-radius:26px;padding:18px 16px 16px;
+  text-align:center;backdrop-filter:blur(8px);
+}
+.hero .row{display:flex;align-items:center;justify-content:center;gap:10px}
+.hero .ico{font-size:52px;line-height:1;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.hero .t{font-size:64px;font-weight:300;letter-spacing:-2px;line-height:1}
+.hero .t sup{font-size:26px;font-weight:400;top:-22px;position:relative;color:var(--dim)}
+.hero .cond{margin-top:6px;font-size:16px;font-weight:600}
+.hero .feels{margin-top:4px;font-size:13px;color:var(--dim)}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.chip{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:9px 6px}
+.chip b{display:block;font-size:14px;font-weight:600}
+.chip span{display:block;font-size:11px;color:var(--dim);margin-top:3px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:22px;padding:14px;margin-top:12px}
+.card h2{margin:0 0 10px;font-size:14px;font-weight:700;color:#dfe8fb;display:flex;align-items:center;gap:6px}
+.card h2 .tag{font-size:11px;color:var(--dim);font-weight:400}
+.hours{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hours::-webkit-scrollbar{display:none}
+.hour{flex:0 0 auto;width:62px;text-align:center;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:16px;padding:9px 4px}
+.hour .h{font-size:11px;color:var(--dim)}
+.hour .e{font-size:22px;margin:5px 0 3px}
+.hour .tt{font-size:14px;font-weight:600}
+.hour .pp{font-size:10px;color:#7fb6ff;margin-top:2px;min-height:12px}
+.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.tips li{display:flex;gap:9px;align-items:flex-start;background:rgba(255,209,102,.10);border:1px solid rgba(255,209,102,.28);border-radius:16px;padding:11px 12px;font-size:14px;line-height:1.5}
+.tips li .b{flex:0 0 auto}
+.day{display:flex;align-items:center;gap:10px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.06)}
+.day:last-child{border-bottom:0}
+.day .n{width:62px;font-size:13px;color:#e6eefc}
+.day .e{width:26px;text-align:center;font-size:19px}
+.day .pp{width:40px;font-size:11px;color:#7fb6ff;text-align:center}
+.day .lo{width:34px;font-size:13px;color:var(--dim);text-align:center}
+.day .hi{width:34px;font-size:13px;font-weight:600;text-align:center}
+.bar{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.10);position:relative;direction:ltr}
+.bar i{position:absolute;top:0;height:6px;border-radius:99px;background:linear-gradient(90deg,#ffd166,#63a4ff)}
+.foot{margin-top:14px;text-align:center}
+.foot p{font-size:11px;color:#7d8cab;margin:10px 0 0;line-height:1.8}
+.foot a{color:#9dc0ff;text-decoration:none}
+.install{width:100%;padding:13px;border-radius:16px;border:1px solid rgba(255,209,102,.35);background:rgba(255,209,102,.14);color:#ffe6a8;font-size:14px;font-weight:600;font-family:inherit;cursor:pointer}
+.hint{font-size:12px;color:var(--dim);text-align:center;margin:10px 0 0;line-height:1.6}
+.err{background:rgba(255,99,99,.14);border:1px solid rgba(255,99,99,.35);color:#ffd6d6;border-radius:16px;padding:11px 12px;font-size:13px;margin-top:12px;line-height:1.6}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="iconbtn" id="locBtn" aria-label="استخدم موقعي">📍</button>
+    <div class="place">
+      <h1 id="place">أشمون، المنوفية</h1>
+      <p id="updated">بيحمّل…</p>
+    </div>
+    <button class="iconbtn" id="refreshBtn" aria-label="تحديث">⟳</button>
+  </header>
+
+  <div class="locnote">
+    بنستخدم موقعك بس لو دوست على 📍، وبس عشان نجيب حالة الجو في مكانك. مش بنحفظه ولا بنبعته لأي حد غير خدمة الطقس اللي بتجيب البيانات.
+    <select id="citySel" aria-label="اختار مدينة"></select>
+  </div>
+
+  <div class="err hide" id="err"></div>
+
+  <section class="hero">
+    <div class="row">
+      <div class="ico" id="curIcon">🌤️</div>
+      <div class="t"><span id="curTemp">--</span><sup>°</sup></div>
+    </div>
+    <div class="cond" id="curCond">بيحمّل…</div>
+    <div class="feels" id="curFeels">حاسس بـ --°</div>
+    <div class="chips">
+      <div class="chip"><b id="chHum">--</b><span>رطوبة</span></div>
+      <div class="chip"><b id="chWind">--</b><span id="chWindLbl">رياح</span></div>
+      <div class="chip"><b id="chRain">--</b><span>مطر ٦ ساعات</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>الساعات الجاية <span class="tag" id="sunTag"></span></h2>
+    <div class="hours" id="hours"></div>
+  </section>
+
+  <section class="card">
+    <h2>نصايح اليوم</h2>
+    <ul class="tips" id="tips"><li><span class="b">💡</span><span>بيحمّل…</span></li></ul>
+  </section>
+
+  <section class="card">
+    <h2>٧ أيام</h2>
+    <div id="days"></div>
+  </section>
+
+  <div class="foot">
+    <button class="install hide" id="installBtn">أضف التطبيق على الشاشة الرئيسية</button>
+    <p class="hint hide" id="iosHint">عشان تضيفه: من زرار المشاركة في سفاري اختار «إضافة إلى الشاشة الرئيسية».</p>
+    <p>بيانات الطقس من <a href="https://www.met.no/" target="_blank" rel="noopener">معهد الأرصاد الجوية النرويجي (MET Norway)</a><br>رخصة CC BY 4.0 · من غير تسجيل ولا حسابات</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var CITIES=[
+    ["أشمون، المنوفية",30.2975,30.9770],
+    ["القاهرة",30.0444,31.2357],
+    ["الجيزة",30.0131,31.2089],
+    ["الإسكندرية",31.2001,29.9187],
+    ["طنطا",30.7885,31.0019],
+    ["المنصورة",31.0409,31.3785],
+    ["الزقازيق",30.5877,31.5020],
+    ["أسيوط",27.1809,31.1837],
+    ["الغردقة",27.2579,33.8116]
+  ];
+  var CACHE="weather-cache-v2", PLACE="weather-place-v2";
+  var SYM={
+    clearsky:["صافي","☀️"],fair:["صافي إلى حد ما","🌤️"],partlycloudy:["غائم جزئيًا","⛅"],cloudy:["غائم","☁️"],fog:["ضباب","🌫️"],
+    lightrain:["مطر خفيف","🌦️"],lightrainshowers:["زخات مطر خفيفة","🌦️"],rain:["مطر","🌧️"],rainshowers:["زخات مطر","🌧️"],
+    heavyrain:["مطر غزير","🌧️"],heavyrainshowers:["زخات غزيرة","⛈️"],rainandthunder:["عاصفة رعدية","⛈️"],
+    lightrainandthunder:["عاصفة رعدية خفيفة","⛈️"],sleet:["مطر متجمد","🌧️"],lightsleet:["مطر متجمد خفيف","🌧️"],
+    snow:["تلج","❄️"],lightsnow:["تلج خفيف","🌨️"],heavysnow:["تلج كثيف","❄️"],snowshowers:["زخات تلج","🌨️"],
+    lightsnowshowers:["زخات تلج خفيفة","🌨️"],heavysnowshowers:["زخات تلج كثيفة","❄️"],
+    sleetshowers:["زخات متجمدة","🌧️"],lightsleetshowers:["زخات متجمدة خفيفة","🌧️"]
+  };
+  var DAYS=["الأحد","الاتنين","التلات","الأربع","الخميس","الجمعة","السبت"];
+  var DIRS=["شمال","شمال شرق","شرق","جنوب شرق","جنوب","جنوب غرب","غرب","شمال غرب"];
+
+  var $=function(id){return document.getElementById(id);};
+  var state={lat:CITIES[0][1],lon:CITIES[0][2],name:CITIES[0][0]};
+
+  function sym(code){
+    var night=/_night$/.test(code);
+    var base=code.replace(/_(day|night|polartwilight)$/,"");
+    var s=SYM[base]||["—","🌡️"];
+    if(night&&(base==="clearsky"||base==="fair")) return [s[0],"🌙"];
+    return s;
+  }
+  function isNight(code){ return /_night$/.test(code); }
+  function round(n){return Math.round(n);}
+  function dirName(d){return DIRS[Math.round(d/45)%8];}
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;}
+  function hhmm(d){
+    var h=d.getHours(), m=d.getMinutes(), h12=h%12; if(h12===0) h12=12;
+    return h12+":"+(m<10?"0":"")+m+(h<12?" ص":" م");
+  }
+  function hourLabel(d){var h=d.getHours(),h12=h%12;if(h12===0)h12=12;return h12+(h<12?" ص":" م");}
+
+  function sunTimes(lat,lon,date){
+    var rad=Math.PI/180;
+    var start=new Date(date.getFullYear(),0,0);
+    var N=Math.floor((date-start)/86400000);
+    var g=2*Math.PI/365*(N-1);
+    var eq=229.18*(0.000075+0.001868*Math.cos(g)-0.032077*Math.sin(g)-0.014615*Math.cos(2*g)-0.040849*Math.sin(2*g));
+    var decl=0.006918-0.399912*Math.cos(g)+0.070257*Math.sin(g)-0.006758*Math.cos(2*g)+0.000907*Math.sin(2*g)-0.002697*Math.cos(3*g)+0.00148*Math.sin(3*g);
+    var cosha=Math.cos(90.833*rad)/(Math.cos(lat*rad)*Math.cos(decl))-Math.tan(lat*rad)*Math.tan(decl);
+    if(cosha>1||cosha<-1) return null;
+    var ha=Math.acos(cosha)/rad;
+    var sr=720-4*(lon+ha)-eq, ss=720-4*(lon-ha)-eq;
+    var base=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate());
+    return [new Date(base+sr*60000), new Date(base+ss*60000)];
+  }
+
+  function loadPlace(){
+    try{
+      var s=localStorage.getItem(PLACE);
+      if(s){var p=JSON.parse(s);if(p&&p.lat&&p.lon){state=p;}}
+    }catch(e){}
+    $("place").textContent=state.name;
+  }
+  function savePlace(){
+    try{localStorage.setItem(PLACE,JSON.stringify(state));}catch(e){}
+  }
+  function buildCityList(){
+    var sel=$("citySel");
+    CITIES.forEach(function(c){
+      var o=document.createElement("option");
+      o.value=c[1]+","+c[2]; o.textContent=c[0];
+      if(Math.abs(c[1]-state.lat)<0.01&&Math.abs(c[2]-state.lon)<0.01) o.selected=true;
+      sel.appendChild(o);
+    });
+    sel.addEventListener("change",function(){
+      var p=sel.value.split(",");
+      state={lat:parseFloat(p[0]),lon:parseFloat(p[1]),name:sel.options[sel.selectedIndex].textContent};
+      $("place").textContent=state.name;
+      savePlace(); refresh();
+    });
+  }
+
+  function paintTheme(code){
+    document.body.classList.toggle("night",isNight(code||""));
+    document.body.classList.toggle("rain",/rain|sleet|snow|thunder/.test(code||""));
+  }
+
+  function parse(d){
+    var ts=d.properties.timeseries;
+    var now=ts[0], det=now.data.instant.details;
+    var code=(now.data.next_1_hours&&now.data.next_1_hours.summary.symbol_code)||(now.data.next_6_hours&&now.data.next_6_hours.summary.symbol_code)||"cloudy";
+    var cur={
+      temp:det.air_temperature,
+      feels:(det.apparent_air_temperature!=null?det.apparent_air_temperature:det.air_temperature),
+      rh:det.relative_humidity,
+      wind:det.wind_speed*3.6,
+      dir:det.wind_from_direction,
+      code:code
+    };
+    var rain6=0;
+    for(var i=0;i<Math.min(6,ts.length);i++){
+      var n1=ts[i].data.next_1_hours;
+      if(n1&&n1.details&&n1.details.precipitation_amount) rain6+=n1.details.precipitation_amount;
+    }
+    cur.rain6=rain6;
+
+    var hours=[];
+    for(var j=0;j<ts.length && hours.length<24;j++){
+      var e=ts[j], n=e.data.next_1_hours;
+      if(!n) continue;
+      hours.push({
+        t:new Date(e.time),
+        temp:e.data.instant.details.air_temperature,
+        code:n.summary.symbol_code,
+        mm:(n.details&&n.details.precipitation_amount)||0
+      });
+    }
+
+    var byDay={}, order=[];
+    ts.forEach(function(e){
+      var dt=new Date(e.time);
+      var key=dt.getFullYear()+"-"+dt.getMonth()+"-"+dt.getDate();
+      if(!byDay[key]){ byDay[key]={date:new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()),min:99,max:-99,mm:0,noonCode:null,noonDiff:99}; order.push(key); }
+      var b=byDay[key];
+      var t=e.data.instant.details.air_temperature;
+      if(t<b.min) b.min=t;
+      if(t>b.max) b.max=t;
+      var n1=e.data.next_1_hours;
+      if(n1){
+        if(n1.details&&n1.details.precipitation_amount) b.mm+=n1.details.precipitation_amount;
+        var diff=Math.abs(dt.getHours()-12);
+        if(diff<b.noonDiff){ b.noonDiff=diff; b.noonCode=n1.summary.symbol_code; }
+      }
+    });
+    var days=order.slice(0,7).map(function(k){ return byDay[k]; });
+
+    return {cur:cur, hours:hours, days:days};
+  }
+
+  function render(m){
+    var cur=m.cur;
+    paintTheme(cur.code);
+    var w=sym(cur.code);
+    $("curIcon").textContent=w[1];
+    $("curTemp").textContent=round(cur.temp);
+    $("curCond").textContent=w[0];
+    $("curFeels").textContent="حاسس بـ "+round(cur.feels)+"°";
+    $("chHum").textContent=round(cur.rh)+"%";
+    $("chWind").textContent=round(cur.wind)+" كم/س";
+    $("chWindLbl").textContent="رياح "+dirName(cur.dir);
+    $("chRain").textContent=(cur.rain6<0.05?"0":cur.rain6.toFixed(1))+" مم";
+
+    var st=sunTimes(state.lat,state.lon,new Date());
+    $("sunTag").textContent=st?("الشروق "+hhmm(st[0])+" · الغروب "+hhmm(st[1])):"";
+
+    var hours=$("hours"); hours.textContent="";
+    m.hours.forEach(function(h,i){
+      var c=el("div","hour");
+      c.appendChild(el("div","h", i===0?"دلوقتي":hourLabel(h.t)));
+      c.appendChild(el("div","e", sym(h.code)[1]));
+      c.appendChild(el("div","tt", round(h.temp)+"°"));
+      c.appendChild(el("div","pp", h.mm>=0.1?h.mm.toFixed(1)+" مم":""));
+      hours.appendChild(c);
+    });
+
+    var tips=buildTips(m);
+    var tl=$("tips"); tl.textContent="";
+    tips.forEach(function(t){
+      var li=el("li"); li.appendChild(el("span","b","💡")); li.appendChild(el("span",null,t)); tl.appendChild(li);
+    });
+
+    var mins=m.days.map(function(d){return d.min;}), maxs=m.days.map(function(d){return d.max;});
+    var weekMin=Math.min.apply(null,mins), weekMax=Math.max.apply(null,maxs), span=Math.max(1,weekMax-weekMin);
+    var box=$("days"); box.textContent="";
+    m.days.forEach(function(d,idx){
+      var row=el("div","day");
+      row.appendChild(el("div","n", idx===0?"النهاردة":DAYS[d.date.getDay()]));
+      row.appendChild(el("div","e", sym(d.noonCode||"cloudy")[1]));
+      row.appendChild(el("div","pp", d.mm>=0.2?d.mm.toFixed(1)+" مم":""));
+      row.appendChild(el("div","lo", round(d.min)+"°"));
+      var bar=el("div","bar"), fill=el("i");
+      var width=Math.max(8,((d.max-d.min)/span)*100);
+      var left=((weekMax-d.max)/span)*100;
+      fill.style.left=left+"%"; fill.style.width=width+"%";
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el("div","hi", round(d.max)+"°"));
+      box.appendChild(row);
+    });
+
+    $("updated").textContent="آخر تحديث "+hhmm(new Date());
+  }
+
+  function buildTips(m){
+    var out=[], cur=m.cur;
+    var t=cur.temp, rainToday=m.days[0]?m.days[0].mm:0, tmin=m.days[0]?m.days[0].min:t;
+    var wet=/rain|sleet|snow|thunder/.test(cur.code);
+    if(rainToday>=1||wet){ out.push("فيه فرصة مطر النهاردة، خد شمسية معاك وانت خارج."); }
+    if(t>=38){ out.push("الجو حر جدًا. اشرب مية كتير وقلل الخروج وقت الضهر."); }
+    else if(t>=33){ out.push("الجو حر شوية. اشرب مية على طول وجرب تتجنب شمس الضهر."); }
+    else if(t<=11){ out.push("الدنيا ساقعة. اتقل شوية واشرب حاجة دافية."); }
+    else if(t<=19){ out.push("الجو بارد شوية، خد جاكيت معاك وانت خارج."); }
+    if(cur.wind>=35){ out.push("الرياح قوية النهاردة، خد بالك وانت سايق وابعد عن أي حاجة معلقة."); }
+    else if(cur.wind>=25){ out.push("فيه رياح نشطة، اقفل الشبابيك كويس."); }
+    if(out.length<2 && tmin<=10 && t>13){ out.push("بالليل ينزل لـ"+round(tmin)+"°، خد حاجة دافية لو هتخرج."); }
+    if(!out.length){ out.push("الجو معتدل النهاردة، يوم كويس للخروج."); }
+    return out.slice(0,2);
+  }
+
+  function fetchWeather(){
+    var url="https://api.met.no/weatherapi/locationforecast/2.0/complete?lat="+state.lat.toFixed(4)+"&lon="+state.lon.toFixed(4);
+    return fetch(url,{cache:"no-store"}).then(function(r){
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json();
+    }).then(parse);
+  }
+
+  function refresh(){
+    $("err").classList.add("hide");
+    $("updated").textContent="بيحدّث…";
+    fetchWeather().then(function(m){
+      try{localStorage.setItem(CACHE,JSON.stringify({d:m,state:state,at:Date.now()}));}catch(e){}
+      render(m);
+    }).catch(function(){
+      var cached=null;
+      try{ cached=JSON.parse(localStorage.getItem(CACHE)||"null"); }catch(e){}
+      if(cached&&cached.d){
+        render(cached.d);
+        showErr("مفيش نت دلوقتي، دي آخر بيانات محفوظة.");
+      }else{
+        showErr("مش قادر أجيب بيانات الطقس. اتأكد من النت وجرب تاني.");
+        $("updated").textContent="مفيش اتصال";
+      }
+    });
+  }
+  function showErr(msg){ var e=$("err"); e.textContent=msg; e.classList.remove("hide"); }
+
+  function reverseName(lat,lon){
+    return fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+lat+"&lon="+lon+"&accept-language=ar&zoom=12",{cache:"no-store"})
+      .then(function(r){return r.ok?r.json():null;})
+      .then(function(j){
+        if(!j||!j.address) return null;
+        var a=j.address;
+        var city=a.city||a.town||a.village||a.municipality||a.county||a.state_district;
+        var st=(a.state||"").replace(/^محافظة\s+/,"");
+        if(city&&st&&city!==st) return city+"، "+st;
+        return city||st||null;
+      })
+      .catch(function(){return null;});
+  }
+
+  function useMyLocation(){
+    if(!navigator.geolocation){ showErr("المتصفح مش بيدعم تحديد الموقع."); return; }
+    $("locBtn").textContent="⏳";
+    navigator.geolocation.getCurrentPosition(function(pos){
+      state={lat:pos.coords.latitude,lon:pos.coords.longitude,name:"موقعك الحالي"};
+      $("place").textContent=state.name; savePlace(); refresh();
+      reverseName(state.lat,state.lon).then(function(n){
+        if(n){ state.name=n; $("place").textContent=n; savePlace(); }
+      });
+      $("locBtn").textContent="📍";
+    },function(){
+      $("locBtn").textContent="📍";
+      showErr("مش عارفين موقعك. اختار مدينة من القائمة فوق.");
+    },{enableHighAccuracy:false,timeout:9000,maximumAge:600000});
+  }
+
+  var deferred=null;
+  window.addEventListener("beforeinstallprompt",function(e){
+    e.preventDefault(); deferred=e; $("installBtn").classList.remove("hide");
+  });
+  $("installBtn").addEventListener("click",function(){
+    if(!deferred) return;
+    deferred.prompt();
+    deferred.userChoice.then(function(){ deferred=null; $("installBtn").classList.add("hide"); });
+  });
+  var standalone=window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone===true;
+  if(!standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)){ $("iosHint").classList.remove("hide"); }
+
+  $("refreshBtn").addEventListener("click",refresh);
+  $("locBtn").addEventListener("click",useMyLocation);
+
+  loadPlace();
+  buildCityList();
+  refresh();
+
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible") refresh();
+  });
+
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+})();
+</script>
+</body>
+</html>
