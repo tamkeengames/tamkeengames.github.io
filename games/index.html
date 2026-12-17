@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070b16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b16'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%237aa8ff'/%3E%3C/svg%3E">
 <title>ألعاب تمكين | Tamkeen Games</title>
 <meta name="description" content="١٥ لعبة مجانية تلعبها في المتصفح من غير تسجيل.">
 <style>
@@ -12,7 +13,7 @@
     --ink:#eaf0ff; --dim:#8ea0c8; --accent:#7aa8ff; --accent2:#ffb37a;
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);overflow-x:hidden}
   body{
     font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Kufi Arabic",Tahoma,Arial,sans-serif;
     line-height:1.6;-webkit-font-smoothing:antialiased;
@@ -24,7 +25,8 @@
   header{padding:10px 0 20px}
   .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--dim);letter-spacing:.4px}
   .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 14px rgba(122,168,255,.7)}
-  h1{font-size:26px;line-height:1.25;margin:14px 0 6px;font-weight:800}
+  h1{font-size:23px;line-height:1.3;margin:14px 0 6px;font-weight:800}
+  @media(min-width:560px){h1{font-size:26px}}
   h1 span{display:block;font-size:15px;font-weight:600;color:var(--dim);margin-top:4px;letter-spacing:.3px;direction:ltr;text-align:right}
   .lead{color:var(--dim);font-size:14px;margin:0}
   .grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:22px}
