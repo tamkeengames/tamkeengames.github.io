@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<title>ألعاب تمكين | Tamkeen Games</title>
+<meta name="description" content="١٥ لعبة مجانية تلعبها في المتصفح من غير تسجيل.">
+<style>
+  :root{
+    --bg:#070b16; --panel:#0e162a; --line:rgba(130,170,255,.16);
+    --ink:#eaf0ff; --dim:#8ea0c8; --accent:#7aa8ff; --accent2:#ffb37a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink)}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Kufi Arabic",Tahoma,Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(900px 500px at 80% -10%,rgba(122,168,255,.13),transparent 70%),
+                     radial-gradient(700px 400px at 0% 10%,rgba(255,179,122,.07),transparent 70%);
+    background-repeat:no-repeat;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:22px 16px 48px}
+  header{padding:10px 0 20px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;color:var(--dim);letter-spacing:.4px}
+  .dot{width:10px;height:10px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 0 14px rgba(122,168,255,.7)}
+  h1{font-size:26px;line-height:1.25;margin:14px 0 6px;font-weight:800}
+  h1 span{display:block;font-size:15px;font-weight:600;color:var(--dim);margin-top:4px;letter-spacing:.3px;direction:ltr;text-align:right}
+  .lead{color:var(--dim);font-size:14px;margin:0}
+  .grid{display:grid;grid-template-columns:1fr;gap:12px;margin-top:22px}
+  @media(min-width:560px){.grid{grid-template-columns:1fr 1fr}}
+  @media(min-width:900px){.grid{grid-template-columns:repeat(3,1fr)}}
+  .card{
+    position:relative;display:flex;flex-direction:column;gap:8px;
+    background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
+    border:1px solid var(--line);border-radius:16px;padding:16px 16px 14px;
+    text-decoration:none;color:inherit;overflow:hidden;
+    transition:transform .12s ease,border-color .12s ease;
+  }
+  .card:active{transform:scale(.99)}
+  .card::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--c,var(--accent));opacity:.85}
+  .name{font-size:19px;font-weight:800;letter-spacing:.6px;direction:ltr;text-align:right}
+  .ar{font-size:13.5px;color:var(--dim);margin:0;min-height:2.6em}
+  .play{
+    margin-top:auto;align-self:flex-start;display:inline-block;
+    background:var(--c,var(--accent));color:#06101f;font-weight:800;font-size:14px;
+    padding:8px 22px;border-radius:999px;
+  }
+  footer{margin-top:34px;color:var(--dim);font-size:12.5px;text-align:center}
+  footer a{color:var(--accent);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="dot"></span> Tamkeen Games · تمكين</div>
+    <h1>ألعاب مجانية تلعبها في المتصفح<span>Free browser games · 15 games</span></h1>
+    <p class="lead">من غير تسجيل ومن غير تحميل. دوس «العب» واللعبة تفتح على طول — تشتغل على الموبايل والكمبيوتر.</p>
+  </header>
+
+  <main class="grid">
+
+    <a class="card" href="/jolt/" style="--c:#7aa8ff">
+      <div class="name">JOLT</div>
+      <p class="ar">دوّر البلاطات ووصّل الكهرباء من البطارية للمبة.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/refract/" style="--c:#a78bfa">
+      <div class="name">REFRACT</div>
+      <p class="ar">لف المرايا ووصّل الضوء لكل كريستالة في اللوحة.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/bump/" style="--c:#ff9a7a">
+      <div class="name">BUMP</div>
+      <p class="ar">خلّي الكورة في الهوا ومتسيبهاش تقع — كل خبطة بتسرّعها.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/graviton/" style="--c:#7ae0ff">
+      <div class="name">GRAVITON</div>
+      <p class="ar">دوسة واحدة تلفّك في مدار — اجمع الكرات من غير ما تخرج.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/gulp/" style="--c:#ffd166">
+      <div class="name">GULP</div>
+      <p class="ar">غذّي البلوب باللون اللي بيطلبه قبل ما الوقت يخلص.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/hookline/" style="--c:#8affc1">
+      <div class="name">HOOKLINE</div>
+      <p class="ar">اضغط وسيب عشان تتعلّق بالحلقات وتعدّي من غير ما تقع.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/polar/" style="--c:#8ec5ff">
+      <div class="name">POLAR</div>
+      <p class="ar">اعكس اتجاه مدارك وعدّي من الفتحة في كل لفّة.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/puff/" style="--c:#ffa8d8">
+      <div class="name">PUFF</div>
+      <p class="ar">اسحب لفوق تنفخ وتطلع، ولف تحت تفضّي وتهبط.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/ringbreak/" style="--c:#9be7ff">
+      <div class="name">RINGBREAK</div>
+      <p class="ar">خلّي الكورة جوه الحلقة واكسر كل الطوب من غير ما تخرج.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/signal-yard/" style="--c:#c7ff8a">
+      <div class="name">SIGNAL YARD</div>
+      <p class="ar">رتّب الإشارات الواردة في مكانها الصح قبل ما تتلخبط.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/split/" style="--c:#ff8a8a">
+      <div class="name">SPLIT</div>
+      <p class="ar">حركة واحدة بتحرّك مركبتين — اجمع الدهب وابعد عن الأحمر.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/tick/" style="--c:#ffe08a">
+      <div class="name">TICK</div>
+      <p class="ar">وقّف الشريط جوه المنطقة الخضرا — وكل خبطة بتسرّع الإيقاع.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/tilt/" style="--c:#a8b8ff">
+      <div class="name">TILT</div>
+      <p class="ar">لف اللوحة من الناحية اللي عايزها ووصّل الطريق للنهاية.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/upside/" style="--c:#8affd4">
+      <div class="name">UPSIDE</div>
+      <p class="ar">اقلب الجاذبية في أي وقت وعدّي الحيطة واجمع الكرات.</p>
+      <span class="play">العب</span>
+    </a>
+
+    <a class="card" href="/weather-arabic/" style="--c:#ffc78a">
+      <div class="name">WEATHER · الطقس</div>
+      <p class="ar">حالة الطقس في محافظات مصر — أداة سريعة من غير تسجيل.</p>
+      <span class="play">افتح</span>
+    </a>
+
+  </main>
+
+  <footer>
+    <a href="https://tamkeengames.github.io/">باقي أدوات تمكين المجانية</a>
+  </footer>
+</div>
+</body>
+</html>
