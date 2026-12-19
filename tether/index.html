@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TETHER</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 fill=%22%2304090b%22/%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%227%22 fill=%22%238ff5e8%22/%3E%3C/svg%3E">
+<style>
+  html,body{margin:0;height:100%;background:#04090b;overflow:hidden;touch-action:none;
+    -webkit-tap-highlight-color:transparent;
+    font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function(){
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  var COL = {
+    bg: '#04090b', ring: 'rgba(64,140,150,0.16)', rope: 'rgba(150,240,235,0.55)',
+    ball: '#8ff5e8', orb: '#ffd76a', spike: '#ef5f57', txt: '#eafcff', dim: '#7ba6a8',
+    charge: '#5fe3d0', chargeLow: '#ef5f57'
+  };
+
+  var S = {
+    mode: 'menu', score: 0, best: 0, charge: 100, t: 0, dead: 0,
+    ax: 0, ay: 0, theta: 0, omega: 0, L: 0, L0: 0, Lmin: 0,
+    reel: false, phys: true, shake: 0, err: null,
+    orbs: [], spikes: [], trail: [], parts: []
+  };
+
+  try { S.best = parseInt(localStorage.getItem('tether-best') || '0', 10) || 0; } catch (e) { S.best = 0; }
+  window.onerror = function (m) { S.err = String(m); };
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  function layout() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth || window.innerWidth;
+    H = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    S.ax = W / 2;
+    S.ay = (H / W > 1.25) ? H * 0.40 : H * 0.34;
+    S.L0 = Math.min(W * 0.40, H * 0.30);
+    S.Lmin = S.L0 * 0.42;
+    if (!S.L) S.L = S.L0;
+    if (S.L > S.L0) S.L = S.L0;
+  }
+
+  function ballPos() {
+    return { x: S.ax + Math.sin(S.theta) * S.L, y: S.ay + Math.cos(S.theta) * S.L };
+  }
+
+  function btnRect() {
+    var w = Math.min(300, W * 0.62), h = 58;
+    return { x: (W - w) / 2, y: S.ay + S.L0 * 0.55, w: w, h: h };
+  }
+
+  function spikeRadius() { return S.Lmin * 1.16; }
+
+  function resetRun() {
+    S.score = 0; S.charge = 100; S.theta = -0.9; S.omega = 0; S.L = S.L0;
+    S.reel = false; S.orbs = []; S.spikes = []; S.trail = []; S.parts = [];
+    S.shake = 0; S.phys = true; S.dead = 0;
+    for (var i = 0; i < 3; i++) spawnOrb();
+    spawnSpikes(2);
+  }
+
+  function angDiff(a, b) { return Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b))); }
+
+  function spawnOrb() {
+    var a = rnd(-Math.PI, Math.PI);
+    for (var tries = 0; tries < 40; tries++) {
+      var bad = angDiff(a, S.theta) < 0.75;
+      for (var i = 0; !bad && i < S.orbs.length; i++) if (angDiff(S.orbs[i].a, a) < 0.7) bad = true;
+      if (!bad) break;
+      a = rnd(-Math.PI, Math.PI);
+    }
+    S.orbs.push({ a: a, r: S.L0 * rnd(0.92, 1.0), ph: Math.random() * 6.28 });
+  }
+
+  function spawnSpikes(n) {
+    S.spikes = [];
+    for (var i = 0; i < n; i++) {
+      var a = rnd(-Math.PI, Math.PI);
+      for (var k = 0; k < S.spikes.length; k++) {
+        var d = Math.abs(Math.atan2(Math.sin(S.spikes[k].a - a), Math.cos(S.spikes[k].a - a)));
+        if (d < 0.55) { a = rnd(-Math.PI, Math.PI); k = -1; }
+      }
+      S.spikes.push({ a: a, spin: rnd(0, 6.28), sp: rnd(-1.4, 1.4) });
+    }
+  }
+
+  function burst(x, y, col, n, spd) {
+    for (var i = 0; i < n; i++) {
+      var a = Math.random() * 6.283, v = rnd(spd * 0.35, spd);
+      S.parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rnd(0.35, 0.8), max: 0.8, col: col });
+    }
+  }
+
+  function over() {
+    if (S.mode !== 'play') return;
+    S.mode = 'over'; S.dead = 0;
+    S.shake = 16;
+    var b = ballPos();
+    burst(b.x, b.y, COL.spike, 26, 320);
+    if (S.score > S.best) {
+      S.best = S.score;
+      try { localStorage.setItem('tether-best', String(S.best)); } catch (e) {}
+    }
+  }
+
+  function start() {
+    resetRun();
+    S.mode = 'play';
+  }
+
+  function update(dt) {
+    S.t += dt;
+    if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 40);
+
+    for (var i = S.parts.length - 1; i >= 0; i--) {
+      var p = S.parts[i];
+      p.life -= dt;
+      if (p.life <= 0) { S.parts.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.97; p.vy *= 0.97;
+    }
+
+    if (S.mode !== 'play') { if (S.mode === 'over') S.dead += dt; return; }
+
+    var g = 1500 + S.score * 34;
+
+    if (S.phys) {
+      var target = S.reel ? S.Lmin : S.L0;
+      var prevL = S.L;
+      S.L += (target - S.L) * Math.min(1, dt * 7);
+      if (S.L < prevL - 0.01) S.omega *= Math.min(1.9, prevL / S.L);
+      if (S.L > S.L0) S.L = S.L0;
+      if (S.L < S.Lmin) S.L = S.Lmin;
+
+      var alpha = -(g / S.L) * Math.sin(S.theta) - S.omega * 0.55;
+      S.omega += alpha * dt;
+      if (S.omega > 6) S.omega = 6;
+      if (S.omega < -6) S.omega = -6;
+      S.theta += S.omega * dt;
+      if (S.theta > Math.PI) S.theta -= 6.283185307;
+      if (S.theta < -Math.PI) S.theta += 6.283185307;
+
+      var bp = ballPos();
+      S.trail.push({ x: bp.x, y: bp.y, life: 0.42 });
+      if (S.trail.length > 90) S.trail.shift();
+    }
+
+    for (var t = S.trail.length - 1; t >= 0; t--) {
+      S.trail[t].life -= dt;
+      if (S.trail[t].life <= 0) S.trail.splice(t, 1);
+    }
+
+    var b = ballPos();
+
+    // charge
+    S.charge -= dt * (5.2 - (S.reel ? 2.6 : 0));
+    if (S.charge <= 0) { S.charge = 0; over(); return; }
+
+    // orbs
+    for (var o = S.orbs.length - 1; o >= 0; o--) {
+      var orb = S.orbs[o];
+      var ox = orb.fixed ? orb.fixed.x : S.ax + Math.sin(orb.a) * orb.r;
+      var oy = orb.fixed ? orb.fixed.y : S.ay + Math.cos(orb.a) * orb.r;
+      orb.ph += dt * 3;
+      var dx = b.x - ox, dy = b.y - oy;
+      if (dx * dx + dy * dy < 22 * 22) {
+        S.orbs.splice(o, 1);
+        S.score += 1;
+        S.charge = Math.min(100, S.charge + 22);
+        burst(ox, oy, COL.orb, 12, 220);
+        spawnOrb();
+        var want = Math.min(7, 2 + Math.floor(S.score / 4));
+        if (want !== S.spikes.length) spawnSpikes(want);
+      }
+    }
+
+    // spikes
+    var sr = spikeRadius();
+    for (var s = 0; s < S.spikes.length; s++) {
+      var sp = S.spikes[s];
+      sp.spin += sp.sp * dt;
+      var sx = sp.fixed ? sp.fixed.x : S.ax + Math.sin(sp.a) * sr;
+      var sy = sp.fixed ? sp.fixed.y : S.ay + Math.cos(sp.a) * sr;
+      var ex = b.x - sx, ey = b.y - sy;
+      if (ex * ex + ey * ey < 20 * 20) { over(); return; }
+    }
+  }
+
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw() {
+    var sh = S.shake;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    if (sh > 0) ctx.translate(rnd(-sh, sh), rnd(-sh, sh));
+
+    ctx.fillStyle = COL.bg;
+    ctx.fillRect(-40, -40, W + 80, H + 80);
+
+    // ambient glow behind the anchor
+    var gr = ctx.createRadialGradient(S.ax, S.ay, 0, S.ax, S.ay, Math.max(W, H) * 0.62);
+    gr.addColorStop(0, 'rgba(26,92,96,0.55)');
+    gr.addColorStop(0.45, 'rgba(12,44,50,0.30)');
+    gr.addColorStop(1, 'rgba(4,9,11,0)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, W, H);
+
+    // rings
+    ctx.strokeStyle = COL.ring;
+    ctx.lineWidth = 1;
+    [S.Lmin, spikeRadius(), S.L0].forEach(function (r) {
+      ctx.beginPath(); ctx.arc(S.ax, S.ay, r, 0, 6.2832); ctx.stroke();
+    });
+
+    // anchor
+    ctx.beginPath(); ctx.arc(S.ax, S.ay, 7, 0, 6.2832);
+    ctx.fillStyle = 'rgba(160,250,240,0.9)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(S.ax, S.ay, 14, 0, 6.2832);
+    ctx.strokeStyle = 'rgba(120,230,220,0.35)'; ctx.stroke();
+
+    var b = ballPos();
+
+    // spikes
+    for (var s = 0; s < S.spikes.length; s++) {
+      var sp = S.spikes[s], sr = spikeRadius();
+      var sx = sp.fixed ? sp.fixed.x : S.ax + Math.sin(sp.a) * sr;
+      var sy = sp.fixed ? sp.fixed.y : S.ay + Math.cos(sp.a) * sr;
+      ctx.save();
+      ctx.translate(sx, sy); ctx.rotate(sp.spin);
+      ctx.beginPath();
+      for (var k = 0; k < 4; k++) {
+        var a2 = (Math.PI / 2) * k + Math.PI / 4;
+        var px = Math.cos(a2) * 15, py = Math.sin(a2) * 15;
+        if (k === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(239,95,87,0.22)'; ctx.fill();
+      ctx.strokeStyle = COL.spike; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.restore();
+    }
+
+    // rope
+    if (S.mode === 'play' || S.mode === 'over') {
+      ctx.beginPath(); ctx.moveTo(S.ax, S.ay); ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = COL.rope; ctx.lineWidth = 1.6; ctx.stroke();
+    }
+
+    // trail
+    for (var t = 0; t < S.trail.length; t++) {
+      var tr = S.trail[t], al = Math.max(0, tr.life / 0.42) * 0.45;
+      ctx.beginPath(); ctx.arc(tr.x, tr.y, 3 + 7 * (tr.life / 0.42), 0, 6.2832);
+      ctx.fillStyle = 'rgba(120,235,225,' + al.toFixed(3) + ')'; ctx.fill();
+    }
+
+    // orbs
+    for (var o = 0; o < S.orbs.length; o++) {
+      var orb = S.orbs[o];
+      var ox = orb.fixed ? orb.fixed.x : S.ax + Math.sin(orb.a) * orb.r;
+      var oy = orb.fixed ? orb.fixed.y : S.ay + Math.cos(orb.a) * orb.r;
+      var pr = 10 + Math.sin(orb.ph) * 1.6;
+      ctx.beginPath(); ctx.arc(ox, oy, pr * 2.4, 0, 6.2832);
+      ctx.fillStyle = 'rgba(255,215,106,0.12)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(ox, oy, pr, 0, 6.2832);
+      ctx.fillStyle = COL.orb; ctx.fill();
+      ctx.beginPath(); ctx.arc(ox - pr * 0.28, oy - pr * 0.28, pr * 0.34, 0, 6.2832);
+      ctx.fillStyle = 'rgba(255,252,225,0.95)'; ctx.fill();
+    }
+
+    // ball
+    if (S.mode !== 'menu') {
+      ctx.beginPath(); ctx.arc(b.x, b.y, 22, 0, 6.2832);
+      ctx.fillStyle = 'rgba(140,245,232,0.10)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 9, 0, 6.2832);
+      ctx.fillStyle = COL.ball; ctx.fill();
+      ctx.beginPath(); ctx.arc(b.x - 3, b.y - 3, 3.2, 0, 6.2832);
+      ctx.fillStyle = 'rgba(255,255,255,0.9)'; ctx.fill();
+    }
+
+    // particles
+    for (var p = 0; p < S.parts.length; p++) {
+      var pt = S.parts[p];
+      var al2 = Math.max(0, pt.life / pt.max);
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, 1.5 + 2.5 * al2, 0, 6.2832);
+      ctx.fillStyle = pt.col.replace(')', ',' + (al2 * 0.9).toFixed(2) + ')').replace('rgb', 'rgba');
+      if (pt.col.charAt(0) === '#') ctx.fillStyle = 'rgba(255,255,255,' + (al2 * 0.8).toFixed(2) + ')';
+      ctx.fill();
+    }
+
+    // HUD
+    if (S.mode === 'play' || S.mode === 'over') {
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COL.txt;
+      ctx.font = '600 44px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+      ctx.fillText(String(S.score), W / 2, H - 52);
+      ctx.textAlign = 'right';
+      ctx.font = '600 15px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+      ctx.fillStyle = COL.dim;
+      ctx.fillText('BEST ' + S.best, W - 22, H - 28);
+      // charge bar
+      var cw = Math.min(220, W * 0.5), cx0 = (W - cw) / 2, cy0 = H - 34;
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      roundRect(cx0, cy0, cw, 6, 3); ctx.fill();
+      var frac = Math.max(0, Math.min(1, S.charge / 100));
+      ctx.fillStyle = frac < 0.28 ? COL.chargeLow : COL.charge;
+      roundRect(cx0, cy0, Math.max(4, cw * frac), 6, 3); ctx.fill();
+    }
+
+    if (S.mode === 'menu') drawMenu();
+    if (S.mode === 'over') drawOver();
+  }
+
+  function drawTitle(txt, y, size) {
+    ctx.textAlign = 'center';
+    ctx.font = '800 ' + size + 'px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.shadowColor = 'rgba(120,240,230,0.55)';
+    ctx.shadowBlur = 28;
+    ctx.fillStyle = COL.txt;
+    ctx.fillText(txt, W / 2, y);
+    ctx.shadowBlur = 0;
+  }
+
+  function drawButton(label) {
+    var r = btnRect();
+    ctx.fillStyle = COL.ball;
+    roundRect(r.x, r.y, r.w, r.h, r.h / 2); ctx.fill();
+    ctx.fillStyle = '#04211f';
+    ctx.textAlign = 'center';
+    ctx.font = '700 21px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillText(label, r.x + r.w / 2, r.y + r.h / 2 + 7);
+  }
+
+  function drawMenu() {
+    drawTitle('TETHER', S.ay - S.L0 * 0.42, Math.min(88, W * 0.19));
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COL.dim;
+    ctx.font = '400 17px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillText('Hold to reel in and swing faster.', W / 2, S.ay - S.L0 * 0.42 + 42);
+    ctx.fillText('Swing through the cells. Miss the spikes.', W / 2, S.ay - S.L0 * 0.42 + 68);
+    drawButton('START');
+    ctx.fillStyle = COL.dim;
+    ctx.font = '400 14px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillText('Best ' + S.best, W / 2, btnRect().y + btnRect().h + 30);
+  }
+
+  function drawOver() {
+    var r = btnRect();
+    ctx.fillStyle = 'rgba(4,9,11,0.62)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = COL.txt;
+    ctx.font = '800 30px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillText('RUN OVER', W / 2, r.y - 96);
+    ctx.font = '800 64px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillStyle = COL.ball;
+    ctx.fillText(String(S.score), W / 2, r.y - 36);
+    ctx.fillStyle = COL.dim;
+    ctx.font = '400 15px ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial';
+    ctx.fillText('Best ' + S.best, W / 2, r.y - 8);
+    drawButton('PLAY AGAIN');
+  }
+
+  // input
+  function pointerDown(e) {
+    if (S.mode === 'play') { S.reel = true; return; }
+    if (S.mode === 'menu') {
+      var r = btnRect();
+      if (inRect(e, r)) start();
+      return;
+    }
+    if (S.mode === 'over' && S.dead > 0.45) {
+      var r2 = btnRect();
+      if (inRect(e, r2)) start();
+    }
+  }
+  function inRect(e, r) {
+    var x = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+    var y = (e.touches && e.touches[0]) ? e.touches[0].clientY : e.clientY;
+    if (x == null) return true;
+    return x >= r.x - 8 && x <= r.x + r.w + 8 && y >= r.y - 8 && y <= r.y + r.h + 8;
+  }
+  function pointerUp() { S.reel = false; }
+
+  window.addEventListener('pointerdown', pointerDown, { passive: true });
+  window.addEventListener('pointerup', pointerUp, { passive: true });
+  window.addEventListener('pointercancel', pointerUp, { passive: true });
+  window.addEventListener('touchstart', function (e) {
+    if (S.mode === 'play') S.reel = true;
+    else pointerDown(e);
+  }, { passive: true });
+  window.addEventListener('touchend', pointerUp, { passive: true });
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+      if (S.mode === 'play') S.reel = true;
+      else if (S.mode === 'menu') start();
+      else if (S.mode === 'over' && S.dead > 0.45) start();
+      e.preventDefault();
+    }
+  });
+  window.addEventListener('keyup', function (e) {
+    if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') S.reel = false;
+  });
+  window.addEventListener('resize', layout);
+
+  layout();
+
+  var last = performance.now();
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    update(dt);
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.__tether = {
+    state: function () {
+      return {
+        mode: S.mode, score: S.score, best: S.best, charge: Math.round(S.charge),
+        theta: Math.round(S.theta * 1000) / 1000, omega: Math.round(S.omega * 1000) / 1000,
+        L: Math.round(S.L), L0: Math.round(S.L0), orbs: S.orbs.length, spikes: S.spikes.length,
+        reel: S.reel, err: S.err
+      };
+    },
+    btnCenter: function () { var r = btnRect(); return { x: Math.round(r.x + r.w / 2), y: Math.round(r.y + r.h / 2) }; },
+    ballPos: function () { var b = ballPos(); return { x: Math.round(b.x), y: Math.round(b.y) }; },
+    freeze: function (v) { S.phys = !(v !== false); },
+    setAngle: function (a) { S.theta = a; S.omega = 0; },
+    setRadius: function (f) { S.L = S.L0 * f; },
+    setOmega: function (w) { S.omega = w; },
+    clearHazards: function () { S.spikes = []; },
+    clearOrbs: function () { S.orbs = []; },
+    addOrbAt: function (x, y) { S.orbs.push({ a: 0, r: S.L0, ph: 0, px: x, py: y }); S.orbs[S.orbs.length - 1].fixed = { x: x, y: y }; },
+    addSpikeAt: function (x, y) { S.spikes.push({ a: 0, spin: 0, sp: 0, fixed: { x: x, y: y } }); },
+    fillCharge: function () { S.charge = 100; }
+  };
+})();
+</script>
+</body>
+</html>
