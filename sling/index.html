@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23070b16'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%237ae8ff'/%3E%3C/svg%3E">
+<title>SLING</title>
+<style>
+  html,body{margin:0;height:100%;background:#070b16;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100vw;height:100vh}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('c');
+  var ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  function resize(){
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth || window.innerWidth;
+    H = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  var BEST_KEY = 'sling-best';
+  var S = {
+    mode: 'menu',
+    score: 0,
+    best: 0,
+    lives: 3,
+    t: 0,
+    flash: 0,
+    invuln: 0,
+    ball: { x: 0, y: 0, vx: 0, vy: 0, r: 13 },
+    gems: [],
+    mines: [],
+    trail: [],
+    aim: null,
+    shake: 0
+  };
+  try { S.best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch(e) { S.best = 0; }
+
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function dist(ax, ay, bx, by){ var dx = ax-bx, dy = ay-by; return Math.sqrt(dx*dx+dy*dy); }
+  function clamp(v, a, b){ return v < a ? a : (v > b ? b : v); }
+
+  function margin(){ return Math.min(90, Math.max(46, Math.min(W, H) * 0.12)); }
+
+  function spawnGem(avoidX, avoidY, minD){
+    var m = margin(), tries = 0, x, y;
+    do {
+      x = rnd(m, W - m);
+      y = rnd(m + 40, H - m);
+      tries++;
+    } while (tries < 40 && avoidX !== undefined && dist(x, y, avoidX, avoidY) < (minD || 130));
+    return { x: x, y: y, r: 11, ph: rnd(0, 6.28), dead: false };
+  }
+
+  function spawnMine(avoidX, avoidY){
+    var m = margin(), tries = 0, x, y;
+    do {
+      x = rnd(m, W - m);
+      y = rnd(m + 40, H - m);
+      tries++;
+    } while (tries < 40 && avoidX !== undefined && dist(x, y, avoidX, avoidY) < 190);
+    var sp = rnd(18, 40), a = rnd(0, 6.28);
+    return { x: x, y: y, r: 13, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, rot: rnd(0, 6.28), dead: false };
+  }
+
+  function mineCount(){ return Math.min(5, Math.floor(S.score / 2)); }
+
+  function reset(full){
+    S.ball.x = W / 2; S.ball.y = H / 2;
+    S.ball.vx = 0; S.ball.vy = 0;
+    S.trail.length = 0;
+    S.gems.length = 0;
+    S.mines.length = 0;
+    S.gems.push(spawnGem(S.ball.x, S.ball.y, 140));
+    S.gems.push(spawnGem(S.ball.x, S.ball.y, 140));
+    S.gems.push(spawnGem(S.ball.x, S.ball.y, 140));
+    if (full){
+      S.score = 0; S.lives = 3; S.flash = 0; S.invuln = 1.0; S.shake = 0;
+    }
+  }
+
+  function start(){
+    S.mode = 'play';
+    reset(true);
+    S.invuln = 0.6;
+  }
+
+  function gameOver(){
+    S.mode = 'over';
+    if (S.score > S.best){
+      S.best = S.score;
+      try { localStorage.setItem(BEST_KEY, String(S.best)); } catch(e) {}
+    }
+  }
+
+  // ---- input ----
+  function pos(e){
+    var r = cv.getBoundingClientRect();
+    var p = (e.touches && e.touches[0]) ? e.touches[0] : e;
+    return { x: p.clientX - r.left, y: p.clientY - r.top };
+  }
+
+  function down(e){
+    if (e.preventDefault) e.preventDefault();
+    if (S.mode === 'menu' || S.mode === 'over'){ start(); return; }
+    var p = pos(e);
+    S.aim = { x: p.x, y: p.y };
+  }
+
+  function move(e){
+    if (e.preventDefault) e.preventDefault();
+    if (!S.aim) return;
+    var p = pos(e);
+    S.aim.x = p.x; S.aim.y = p.y;
+  }
+
+  function up(e){
+    if (e.preventDefault) e.preventDefault();
+    if (!S.aim) return;
+    var dx = S.ball.x - S.aim.x, dy = S.ball.y - S.aim.y;
+    var d = Math.sqrt(dx*dx + dy*dy);
+    if (d > 6){
+      var pull = Math.min(d, 150);
+      var k = 5.2;
+      S.ball.vx += (dx / d) * pull * k;
+      S.ball.vy += (dy / d) * pull * k;
+      var sp = Math.sqrt(S.ball.vx*S.ball.vx + S.ball.vy*S.ball.vy);
+      var maxSp = 1500;
+      if (sp > maxSp){ S.ball.vx = S.ball.vx / sp * maxSp; S.ball.vy = S.ball.vy / sp * maxSp; }
+    }
+    S.aim = null;
+  }
+
+  cv.addEventListener('mousedown', down);
+  window.addEventListener('mousemove', move);
+  window.addEventListener('mouseup', up);
+  cv.addEventListener('touchstart', down, { passive: false });
+  window.addEventListener('touchmove', move, { passive: false });
+  window.addEventListener('touchend', up, { passive: false });
+  window.addEventListener('keydown', function(e){
+    if (e.code === 'Space' || e.code === 'Enter'){
+      if (S.mode !== 'play'){ start(); }
+    }
+  });
+
+  // ---- update ----
+  function update(dt){
+    S.t += dt;
+    if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 2.2);
+    if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 3);
+    if (S.invuln > 0) S.invuln = Math.max(0, S.invuln - dt);
+    if (S.mode !== 'play') return;
+
+    var b = S.ball;
+    var steps = 2, h = dt / steps;
+    for (var s = 0; s < steps; s++){
+      b.x += b.vx * h;
+      b.y += b.vy * h;
+      if (b.x - b.r < 0){ b.x = b.r; b.vx = Math.abs(b.vx) * 0.985; }
+      if (b.x + b.r > W){ b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.985; }
+      if (b.y - b.r < 0){ b.y = b.r; b.vy = Math.abs(b.vy) * 0.985; }
+      if (b.y + b.r > H){ b.y = H - b.r; b.vy = -Math.abs(b.vy) * 0.985; }
+      b.vx *= 0.9975;
+      b.vy *= 0.9975;
+    }
+
+    S.trail.push({ x: b.x, y: b.y });
+    if (S.trail.length > 16) S.trail.shift();
+
+    for (var i = 0; i < S.gems.length; i++){
+      var g = S.gems[i];
+      g.ph += dt * 3;
+      if (!g.dead && dist(g.x, g.y, b.x, b.y) < g.r + b.r){
+        g.dead = true;
+        S.score++;
+        b.vx *= 0.94; b.vy *= 0.94;
+        S.gems[i] = spawnGem(b.x, b.y, 150);
+        while (S.mines.length < mineCount()) S.mines.push(spawnMine(b.x, b.y));
+      }
+    }
+
+    for (var j = 0; j < S.mines.length; j++){
+      var m = S.mines[j];
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      m.rot += dt * 1.4;
+      if (m.x - m.r < 0){ m.x = m.r; m.vx = Math.abs(m.vx); }
+      if (m.x + m.r > W){ m.x = W - m.r; m.vx = -Math.abs(m.vx); }
+      if (m.y - m.r < 0){ m.y = m.r; m.vy = Math.abs(m.vy); }
+      if (m.y + m.r > H){ m.y = H - m.r; m.vy = -Math.abs(m.vy); }
+      if (S.invuln <= 0 && dist(m.x, m.y, b.x, b.y) < m.r + b.r){
+        S.lives--;
+        S.flash = 1;
+        S.shake = 1;
+        S.invuln = 1.4;
+        b.vx = 0; b.vy = 0;
+        S.mines.length = 0;
+        S.trail.length = 0;
+        if (S.lives <= 0){ gameOver(); return; }
+      }
+    }
+  }
+
+  // ---- draw ----
+  function drawBackground(){
+    var g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W, H) * 0.75);
+    g.addColorStop(0, '#0d1830');
+    g.addColorStop(1, '#05070f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(120,170,255,0.07)';
+    ctx.lineWidth = 1;
+    var cx = W/2, cy = H/2;
+    var maxR = Math.sqrt(cx*cx + cy*cy);
+    for (var r = 90; r < maxR; r += 90){
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawGem(g){
+    var pulse = 1 + Math.sin(g.ph) * 0.08;
+    ctx.save();
+    ctx.translate(g.x, g.y);
+    ctx.scale(pulse, pulse);
+    ctx.shadowColor = 'rgba(255,206,84,0.9)';
+    ctx.shadowBlur = 18;
+    ctx.fillStyle = '#ffce54';
+    ctx.beginPath();
+    ctx.moveTo(0, -g.r);
+    ctx.lineTo(g.r, 0);
+    ctx.lineTo(0, g.r);
+    ctx.lineTo(-g.r, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath();
+    ctx.moveTo(0, -g.r * 0.45);
+    ctx.lineTo(g.r * 0.45, 0);
+    ctx.lineTo(0, g.r * 0.45);
+    ctx.lineTo(-g.r * 0.45, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawMine(m){
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.rot);
+    ctx.shadowColor = 'rgba(255,90,90,0.8)';
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = '#ff5a5a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(0, -m.r);
+    ctx.lineTo(m.r * 0.87, m.r * 0.5);
+    ctx.lineTo(-m.r * 0.87, m.r * 0.5);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,90,90,0.18)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBall(){
+    var b = S.ball;
+    for (var i = 0; i < S.trail.length; i++){
+      var p = S.trail[i];
+      var a = (i / S.trail.length) * 0.35;
+      ctx.fillStyle = 'rgba(122,232,255,' + a.toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, b.r * (0.35 + 0.55 * (i / S.trail.length)), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (S.aim){
+      var dx = b.x - S.aim.x, dy = b.y - S.aim.y;
+      var d = Math.sqrt(dx*dx + dy*dy);
+      var pull = Math.min(d, 150);
+      var tx = b.x, ty = b.y;
+      if (d > 0.001){ tx = b.x - dx / d * pull; ty = b.y - dy / d * pull; }
+      ctx.save();
+      ctx.strokeStyle = 'rgba(122,232,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(b.x, b.y);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.beginPath();
+      ctx.arc(tx, ty, 7, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.shadowColor = 'rgba(122,232,255,0.9)';
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = '#7ae8ff';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.beginPath();
+    ctx.arc(b.x - 4, b.y - 4, b.r * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawHUD(){
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '700 ' + Math.round(Math.min(56, W * 0.09)) + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.fillText(String(S.score), W / 2, Math.min(72, H * 0.11));
+    ctx.textAlign = 'right';
+    ctx.font = '600 ' + Math.round(Math.min(18, W * 0.035)) + 'px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(180,200,230,0.7)';
+    ctx.fillText('BEST ' + S.best, W - 18, 30);
+    for (var i = 0; i < 3; i++){
+      ctx.beginPath();
+      ctx.arc(22 + i * 22, 24, 6, 0, Math.PI * 2);
+      ctx.fillStyle = i < S.lives ? 'rgba(122,232,255,0.95)' : 'rgba(122,232,255,0.18)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMenu(){
+    ctx.save();
+    ctx.textAlign = 'center';
+    var cx = W / 2, cy = H / 2;
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '800 ' + Math.round(Math.min(86, W * 0.15)) + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.shadowColor = 'rgba(122,232,255,0.55)';
+    ctx.shadowBlur = 30;
+    ctx.fillText('SLING', cx, cy - 70);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(190,210,240,0.85)';
+    ctx.font = '500 ' + Math.round(Math.min(20, W * 0.045)) + 'px system-ui, sans-serif';
+    ctx.fillText('Drag back and let go to sling the ball.', cx, cy - 22);
+    ctx.fillText('Collect the gold gems. Dodge the red mines.', cx, cy + 8);
+
+    var bw = Math.min(300, W * 0.7), bh = 62;
+    var bx = cx - bw / 2, by = cy + 48;
+    ctx.fillStyle = '#7ae8ff';
+    roundRect(bx, by, bw, bh, 31);
+    ctx.fill();
+    ctx.fillStyle = '#04121a';
+    ctx.font = '800 ' + Math.round(Math.min(24, W * 0.055)) + 'px system-ui, sans-serif';
+    ctx.fillText('START', cx, by + bh / 2 + 9);
+    ctx.fillStyle = 'rgba(150,175,210,0.6)';
+    ctx.font = '500 ' + Math.round(Math.min(15, W * 0.035)) + 'px system-ui, sans-serif';
+    ctx.fillText('Best ' + S.best, cx, by + bh + 30);
+    ctx.restore();
+  }
+
+  function drawOver(){
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,8,18,0.72)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    var cx = W / 2, cy = H / 2;
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '800 ' + Math.round(Math.min(44, W * 0.09)) + 'px system-ui, sans-serif';
+    ctx.fillText('RUN OVER', cx, cy - 50);
+    ctx.font = '700 ' + Math.round(Math.min(72, W * 0.13)) + 'px system-ui, sans-serif';
+    ctx.fillStyle = '#7ae8ff';
+    ctx.fillText(String(S.score), cx, cy + 20);
+    ctx.font = '500 ' + Math.round(Math.min(17, W * 0.04)) + 'px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(190,210,240,0.8)';
+    ctx.fillText('Best ' + S.best, cx, cy + 58);
+    ctx.fillStyle = 'rgba(190,210,240,0.9)';
+    ctx.fillText('Tap or press Space to play again', cx, cy + 100);
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.save();
+    if (S.shake > 0){
+      var s = S.shake * 6;
+      ctx.translate(rnd(-s, s), rnd(-s, s));
+    }
+    drawBackground();
+    for (var i = 0; i < S.gems.length; i++) drawGem(S.gems[i]);
+    for (var j = 0; j < S.mines.length; j++) drawMine(S.mines[j]);
+    if (S.mode === 'play' || S.mode === 'over') drawBall();
+    ctx.restore();
+
+    if (S.flash > 0){
+      ctx.fillStyle = 'rgba(255,70,70,' + (S.flash * 0.22).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (S.mode === 'menu') drawMenu();
+    else { drawHUD(); if (S.mode === 'over') drawOver(); }
+  }
+
+  var last = 0;
+  function loop(ts){
+    if (!last) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  reset(false);
+  S.ball.x = W / 2; S.ball.y = H / 2;
+  requestAnimationFrame(loop);
+
+  // QA hook
+  window.__sling = {
+    state: function(){
+      return {
+        mode: S.mode, score: S.score, best: S.best, lives: S.lives,
+        ball: { x: S.ball.x, y: S.ball.y, vx: S.ball.vx, vy: S.ball.vy },
+        gems: S.gems.length, mines: S.mines.length,
+        w: W, h: H, aiming: !!S.aim
+      };
+    },
+    ballPos: function(){ return { x: S.ball.x, y: S.ball.y }; },
+    setBall: function(x, y){ S.ball.x = x; S.ball.y = y; S.ball.vx = 0; S.ball.vy = 0; },
+    setVel: function(vx, vy){ S.ball.vx = vx; S.ball.vy = vy; },
+    addGemAt: function(x, y){ S.gems.push({ x: x, y: y, r: 11, ph: 0, dead: false }); },
+    addMineAt: function(x, y){ S.mines.push({ x: x, y: y, r: 13, vx: 0, vy: 0, rot: 0, dead: false }); },
+    clearHazards: function(){ S.mines.length = 0; },
+    clearGems: function(){ S.gems.length = 0; },
+    start: start,
+    setLives: function(n){ S.lives = n; },
+    setScore: function(n){ S.score = n; }
+  };
+})();
+</script>
+</body>
+</html>
