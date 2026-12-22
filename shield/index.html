@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#050912">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23050912'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23ffd166'/%3E%3Cpath d='M6 16a10 10 0 0 1 20 0' fill='none' stroke='%2364e6ff' stroke-width='3'/%3E%3C/svg%3E">
+<title>SHIELD</title>
+<style>
+  html,body{margin:0;height:100%;background:#050912;overflow:hidden;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  canvas{display:block;width:100vw;height:100vh;cursor:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+(function(){
+  'use strict';
+  var cv = document.getElementById('c'), ctx = cv.getContext('2d');
+  var W = 0, H = 0, DPR = 1;
+
+  function resize(){
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth || window.innerWidth;
+    H = cv.clientHeight || window.innerHeight;
+    cv.width = Math.round(W * DPR);
+    cv.height = Math.round(H * DPR);
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+
+  var BEST_KEY = 'shield-best';
+  var ARC = Math.PI / 3;               // 60 degree shield
+  var S = {
+    mode: 'menu', score: 0, best: 0, lives: 3, t: 0,
+    ang: -Math.PI / 2, target: -Math.PI / 2,
+    bolts: [], sparks: [], spawnT: 0, spawnGap: 1.25,
+    flash: 0, shake: 0, blocked: 0
+  };
+  try { S.best = parseInt(localStorage.getItem(BEST_KEY) || '0', 10) || 0; } catch(e) { S.best = 0; }
+
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function center(){ return { x: W / 2, y: H / 2 }; }
+  function shieldR(){ return Math.min(W, H) * 0.26; }
+  function coreR(){ return Math.min(W, H) * 0.055; }
+  function fieldR(){ return Math.sqrt(W*W + H*H) / 2 + 30; }
+  function angDiff(a, b){
+    var d = (a - b) % (Math.PI * 2);
+    if (d > Math.PI) d -= Math.PI * 2;
+    if (d < -Math.PI) d += Math.PI * 2;
+    return d;
+  }
+
+  function spawnBolt(){
+    var a = rnd(-Math.PI, Math.PI);
+    return { a: a, r: fieldR(), sp: rnd(150, 210) + Math.min(180, S.score * 6), dead: false };
+  }
+
+  function start(){
+    S.mode = 'play'; S.score = 0; S.lives = 3;
+    S.bolts = []; S.sparks = []; S.spawnT = 0; S.spawnGap = 1.25;
+    S.flash = 0; S.shake = 0; S.blocked = 0;
+    S.ang = -Math.PI / 2; S.target = -Math.PI / 2;
+    S.bolts.push(spawnBolt());
+  }
+
+  function gameOver(){
+    S.mode = 'over';
+    if (S.score > S.best){
+      S.best = S.score;
+      try { localStorage.setItem(BEST_KEY, String(S.best)); } catch(e) {}
+    }
+  }
+
+  function aimAt(x, y){
+    var c = center();
+    S.target = Math.atan2(y - c.y, x - c.x);
+  }
+
+  cv.addEventListener('mousemove', function(e){
+    var r = cv.getBoundingClientRect();
+    aimAt(e.clientX - r.left, e.clientY - r.top);
+  });
+  cv.addEventListener('touchmove', function(e){
+    if (e.preventDefault) e.preventDefault();
+    var r = cv.getBoundingClientRect(), t = e.touches[0];
+    if (t) aimAt(t.clientX - r.left, t.clientY - r.top);
+  }, { passive: false });
+  cv.addEventListener('touchstart', function(e){
+    if (e.preventDefault) e.preventDefault();
+    if (S.mode !== 'play'){ start(); return; }
+    var r = cv.getBoundingClientRect(), t = e.touches[0];
+    if (t) aimAt(t.clientX - r.left, t.clientY - r.top);
+  }, { passive: false });
+  cv.addEventListener('mousedown', function(e){
+    if (S.mode !== 'play'){ start(); return; }
+    var r = cv.getBoundingClientRect();
+    aimAt(e.clientX - r.left, e.clientY - r.top);
+  });
+  window.addEventListener('keydown', function(e){
+    if (e.code === 'Space' || e.code === 'Enter'){ if (S.mode !== 'play') start(); }
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') S.target -= 0.22;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') S.target += 0.22;
+  });
+
+  function update(dt){
+    S.t += dt;
+    if (S.flash > 0) S.flash = Math.max(0, S.flash - dt * 2.2);
+    if (S.shake > 0) S.shake = Math.max(0, S.shake - dt * 3);
+    if (S.mode !== 'play') return;
+
+    var d = angDiff(S.target, S.ang);
+    S.ang += d * Math.min(1, dt * 14);
+
+    var sr = shieldR(), cr = coreR();
+    for (var i = S.bolts.length - 1; i >= 0; i--){
+      var b = S.bolts[i];
+      var prev = b.r;
+      b.r -= b.sp * dt;
+
+      // shield block: crossing the shield radius while aligned with the arc
+      if (prev > sr && b.r <= sr && Math.abs(angDiff(b.a, S.ang)) < ARC / 2){
+        S.score++;
+        for (var p = 0; p < 7; p++){
+          var sa = b.a + rnd(-0.4, 0.4), ss = rnd(40, 170);
+          S.sparks.push({ x: center().x + Math.cos(b.a) * sr, y: center().y + Math.sin(b.a) * sr,
+                          vx: Math.cos(sa) * ss, vy: Math.sin(sa) * ss, life: 0.5 });
+        }
+        S.bolts.splice(i, 1);
+        continue;
+      }
+
+      if (b.r <= cr){
+        S.lives--; S.flash = 1; S.shake = 1;
+        S.bolts.splice(i, 1);
+        if (S.lives <= 0){ gameOver(); return; }
+      }
+    }
+
+    S.spawnT += dt;
+    S.spawnGap = Math.max(0.42, 1.25 - S.score * 0.03);
+    if (S.spawnT >= S.spawnGap){
+      S.spawnT = 0;
+      if (S.bolts.length < 12) S.bolts.push(spawnBolt());
+    }
+
+    for (var s = S.sparks.length - 1; s >= 0; s--){
+      var sp = S.sparks[s];
+      sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.life -= dt;
+      if (sp.life <= 0) S.sparks.splice(s, 1);
+    }
+  }
+
+  function drawBg(){
+    var g = ctx.createRadialGradient(W/2, H/2, 0, W/2, H/2, Math.max(W, H) * 0.8);
+    g.addColorStop(0, '#0a1a2e'); g.addColorStop(1, '#04070e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(100,230,255,0.06)';
+    for (var r = 60; r < fieldR(); r += 60){
+      ctx.beginPath(); ctx.arc(W/2, H/2, r, 0, Math.PI*2); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawShield(){
+    var c = center(), sr = shieldR();
+    ctx.save();
+    ctx.lineCap = 'round';
+    // faint full ring
+    ctx.strokeStyle = 'rgba(100,230,255,0.14)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(c.x, c.y, sr, 0, Math.PI*2); ctx.stroke();
+    // active arc
+    ctx.strokeStyle = '#64e6ff';
+    ctx.lineWidth = 9;
+    ctx.shadowColor = 'rgba(100,230,255,0.75)'; ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, sr, S.ang - ARC/2, S.ang + ARC/2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCore(){
+    var c = center(), cr = coreR();
+    var pulse = 1 + Math.sin(S.t * 3.4) * 0.07;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,209,102,0.9)'; ctx.shadowBlur = 24;
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath(); ctx.arc(c.x, c.y, cr * pulse, 0, Math.PI*2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.beginPath(); ctx.arc(c.x - cr*0.25, c.y - cr*0.25, cr*0.3, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBolts(){
+    var c = center();
+    for (var i = 0; i < S.bolts.length; i++){
+      var b = S.bolts[i];
+      var x = c.x + Math.cos(b.a) * b.r, y = c.y + Math.sin(b.a) * b.r;
+      var tx = c.x + Math.cos(b.a) * (b.r + 16), ty = c.y + Math.sin(b.a) * (b.r + 16);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,110,110,0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.shadowColor = 'rgba(255,110,110,0.9)'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ff6e6e';
+      ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI*2); ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawSparks(){
+    for (var i = 0; i < S.sparks.length; i++){
+      var sp = S.sparks[i];
+      ctx.fillStyle = 'rgba(140,240,255,' + Math.max(0, sp.life / 0.5).toFixed(2) + ')';
+      ctx.fillRect(sp.x - 1.5, sp.y - 1.5, 3, 3);
+    }
+  }
+
+  function roundRect(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawHUD(){
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '700 ' + Math.round(Math.min(52, W * 0.08)) + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.fillText(String(S.score), W / 2, Math.min(66, H * 0.1));
+    ctx.textAlign = 'right';
+    ctx.font = '600 ' + Math.round(Math.min(17, W * 0.034)) + 'px system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(180,200,230,0.7)';
+    ctx.fillText('BEST ' + S.best, W - 18, 30);
+    for (var i = 0; i < 3; i++){
+      ctx.beginPath();
+      ctx.arc(22 + i * 22, 24, 6, 0, Math.PI*2);
+      ctx.fillStyle = i < S.lives ? 'rgba(255,209,102,0.95)' : 'rgba(255,209,102,0.18)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawMenu(){
+    ctx.save();
+    ctx.textAlign = 'center';
+    var cx = W/2, cy = H/2;
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '800 ' + Math.round(Math.min(82, W * 0.14)) + 'px system-ui, -apple-system, Segoe UI, Roboto, sans-serif';
+    ctx.shadowColor = 'rgba(100,230,255,0.55)'; ctx.shadowBlur = 30;
+    ctx.fillText('SHIELD', cx, cy - 78);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(190,210,240,0.85)';
+    ctx.font = '500 ' + Math.round(Math.min(19, W * 0.043)) + 'px system-ui, sans-serif';
+    ctx.fillText('Move the pointer to swing the shield.', cx, cy - 26);
+    ctx.fillText('Block every bolt before it hits the core.', cx, cy + 4);
+    var bw = Math.min(300, W * 0.7), bh = 62, bx = cx - bw/2, by = cy + 46;
+    ctx.fillStyle = '#64e6ff';
+    roundRect(bx, by, bw, bh, 31); ctx.fill();
+    ctx.fillStyle = '#04121a';
+    ctx.font = '800 ' + Math.round(Math.min(24, W * 0.055)) + 'px system-ui, sans-serif';
+    ctx.fillText('START', cx, by + bh/2 + 9);
+    ctx.fillStyle = 'rgba(150,175,210,0.6)';
+    ctx.font = '500 ' + Math.round(Math.min(15, W * 0.035)) + 'px system-ui, sans-serif';
+    ctx.fillText('Best ' + S.best, cx, by + bh + 30);
+    ctx.restore();
+  }
+
+  function drawOver(){
+    ctx.save();
+    ctx.fillStyle = 'rgba(4,8,18,0.74)';
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+    var cx = W/2, cy = H/2;
+    ctx.fillStyle = '#eaf2ff';
+    ctx.font = '800 ' + Math.round(Math.min(42, W * 0.088)) + 'px system-ui, sans-serif';
+    ctx.fillText('CORE BREACHED', cx, cy - 52);
+    ctx.fillStyle = '#64e6ff';
+    ctx.font = '700 ' + Math.round(Math.min(70, W * 0.125)) + 'px system-ui, sans-serif';
+    ctx.fillText(String(S.score), cx, cy + 20);
+    ctx.fillStyle = 'rgba(190,210,240,0.8)';
+    ctx.font = '500 ' + Math.round(Math.min(17, W * 0.04)) + 'px system-ui, sans-serif';
+    ctx.fillText('Best ' + S.best, cx, cy + 58);
+    ctx.fillStyle = 'rgba(190,210,240,0.9)';
+    ctx.fillText('Tap or press Space to play again', cx, cy + 100);
+    ctx.restore();
+  }
+
+  function render(){
+    ctx.save();
+    if (S.shake > 0){ var s = S.shake * 6; ctx.translate(rnd(-s, s), rnd(-s, s)); }
+    drawBg();
+    drawBolts();
+    drawShield();
+    drawCore();
+    drawSparks();
+    ctx.restore();
+    if (S.flash > 0){
+      ctx.fillStyle = 'rgba(255,70,70,' + (S.flash * 0.22).toFixed(3) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (S.mode === 'menu') drawMenu();
+    else { drawHUD(); if (S.mode === 'over') drawOver(); }
+  }
+
+  var last = 0;
+  function loop(ts){
+    if (!last) last = ts;
+    var dt = Math.min(0.05, (ts - last) / 1000);
+    last = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(loop);
+  }
+
+  resize();
+  requestAnimationFrame(loop);
+
+  window.__shield = {
+    state: function(){
+      return {
+        mode: S.mode, score: S.score, best: S.best, lives: S.lives,
+        ang: S.ang, target: S.target, bolts: S.bolts.length,
+        shieldR: shieldR(), coreR: coreR(), w: W, h: H
+      };
+    },
+    center: center,
+    setAngle: function(a){ S.ang = a; S.target = a; },
+    addBoltAt: function(a, sp, r){ S.bolts.push({ a: a, r: r || fieldR(), sp: sp || 200, dead: false }); },
+    clearBolts: function(){ S.bolts.length = 0; },
+    setLives: function(n){ S.lives = n; },
+    setScore: function(n){ S.score = n; },
+    start: start
+  };
+})();
+</script>
+</body>
+</html>
