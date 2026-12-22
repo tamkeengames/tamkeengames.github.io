@@ -48,6 +48,9 @@
     background:var(--c,var(--accent));color:#06101f;font-weight:800;font-size:14px;
     padding:8px 22px;border-radius:999px;
   }
+  .cardmain{display:flex;flex-direction:column;gap:8px;flex:1;text-decoration:none;color:inherit}
+  .alt{align-self:flex-start;font-size:12px;color:var(--dim);text-decoration:none;border-bottom:1px dotted rgba(130,170,255,.35);padding-bottom:1px;transition:color .12s ease}
+  .alt:hover{color:var(--accent)}
   footer{margin-top:34px;color:var(--dim);font-size:12.5px;text-align:center}
   footer a{color:var(--accent);text-decoration:none}
 </style>
@@ -146,11 +149,14 @@
       <span class="play">العب</span>
     </a>
 
-    <a class="card" href="/split/" style="--c:#ff8a8a">
-      <div class="name">SPLIT</div>
-      <p class="ar">حركة واحدة بتحرّك مركبتين — اجمع الدهب وابعد عن الأحمر.</p>
-      <span class="play">العب</span>
-    </a>
+    <div class="card" style="--c:#ff8a8a">
+      <a class="cardmain" href="/split/">
+        <div class="name">SPLIT</div>
+        <p class="ar">حركة واحدة بتحرّك مركبتين — اجمع الدهب وابعد عن الأحمر.</p>
+        <span class="play">العب</span>
+      </a>
+      <a class="alt" href="https://gamejolt.com/games/split/1134300" target="_blank" rel="noopener">Game Jolt ↗</a>
+    </div>
 
     <a class="card" href="/tick/" style="--c:#ffe08a">
       <div class="name">TICK</div>
